@@ -60,6 +60,7 @@ import {
   ABISMO_BIOME_EVENTS_V7,
   ABISMO_CLUE_EVENTS_V7,
   ABISMO_EPIC_TWISTS_V7,
+  drawUniqueProceduralCard,
 } from '../data/abismoEventsV7';
 import {
   D20_DIFFICULTY_CLASSES,
@@ -572,7 +573,9 @@ export default function TacticalBoard({
   const [v7HeroTarget, setV7HeroTarget] = useState('ALL');
   const [v7LairUsed, setV7LairUsed] = useState(false);
   const [pendingBoardPlacement, setPendingBoardPlacement] = useState(null); // { kind, type, label, questData? }
-  const [dmPlacedTokens, setDmPlacedTokens] = useState([]); // [{ uid, x, y, kind, type, label, questData? }]
+  const [dmPlacedTokens, setDmPlacedTokens] = useState([]); // [{ uid, x, y, kind, type, label, questData?, roomId? }]
+  const [pendingNextBonus, setPendingNextBonus] = useState(null); // { target, goldBonus, materialId, materialQty, label }
+  const usedProceduralIdsRef = useRef(new Set());
   const [d20ModalOpen, setD20ModalOpen] = useState(false);
   const [d20HeroId, setD20HeroId] = useState('');
   const [d20SkillId, setD20SkillId] = useState('percepcion');
@@ -639,64 +642,168 @@ export default function TacticalBoard({
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
+  // Encuentra una casilla interior LIBRE dentro de una sala REAL activa del mapa actual (nunca en muros ni zonas oscuras)
+  const findValidRoomSpot = (excludeRooms = []) => {
+    const darkSet = new Set(currentMap.darkCells || []);
+    const occupied = new Set();
+    (allMapItems || []).forEach((it) => {
+      const info = PIECE_TYPES[it.type];
+      const w = it.w || info?.defaultW || 1;
+      const h = it.h || info?.defaultH || 1;
+      for (let dx = 0; dx < w; dx += 1) {
+        for (let dy = 0; dy < h; dy += 1) {
+          occupied.add(`${it.x + dx},${it.y + dy}`);
+        }
+      }
+    });
+    dmPlacedTokens.forEach((tk) => occupied.add(`${tk.x},${tk.y}`));
+
+    const validRooms = HQ_ROOMS.filter((r) => {
+      if (r.id === currentMap.startRoom || excludeRooms.includes(r.id)) return false;
+      // Comprobar que la sala no esté totalmente oscurecida
+      const cx = Math.floor((r.x1 + r.x2) / 2);
+      const cy = Math.floor((r.y1 + r.y2) / 2);
+      return !darkSet.has(`${cx},${cy}`);
+    });
+
+    const shuffledRooms = [...validRooms].sort(() => Math.random() - 0.5);
+    for (const r of shuffledRooms) {
+      const freeCells = [];
+      for (let x = r.x1; x <= r.x2; x += 1) {
+        for (let y = r.y1; y <= r.y2; y += 1) {
+          const key = `${x},${y}`;
+          if (!darkSet.has(key) && !occupied.has(key)) {
+            freeCells.push({ x, y, roomId: r.id });
+          }
+        }
+      }
+      if (freeCells.length > 0) {
+        return freeCells[Math.floor(Math.random() * freeCells.length)];
+      }
+    }
+    return { x: 12, y: 9, roomId: 'R10' };
+  };
+
+  const placeObjectiveInRealRoom = (objData) => {
+    if (!objData) return null;
+    const spot = findValidRoomSpot();
+    const uid = `obj-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const enrichedQuest = {
+      ...objData,
+      sourceLabel: `📍 Objetivo en Sala ${spot.roomId}`,
+      title: `${objData.title} (Sala ${spot.roomId})`,
+      tokenUid: uid,
+    };
+    setDmPlacedTokens((prev) => [
+      ...prev,
+      {
+        uid,
+        x: spot.x,
+        y: spot.y,
+        roomId: spot.roomId,
+        kind: 'npc_quest',
+        type: 'npc',
+        icon: objData.icon || '📍',
+        label: enrichedQuest.title,
+        questData: enrichedQuest,
+      },
+    ]);
+    return spot.roomId;
+  };
+
   const randomizeScenarioVariability = (silent = false) => {
     const npcQ = buildRandomNpcQuestData();
-    const biomePool = [
-      '🌲 Bosque de Sombras (Humedad y raíces)',
-      '🔥 Catacumbas Volcánicas (Aire ardiente)',
-      '❄️ Cripta Helada (Suelo resbaladizo)',
-      '☠️ Alcantarillas Tóxicas (Miasma denso)',
-      '✨ Ruinas Arcanas (Vientos mágicos intensos)',
-    ];
-    const pickedBiome = biomePool[Math.floor(Math.random() * biomePool.length)];
-    const rx1 = 3 + Math.floor(Math.random() * (BOARD_COLS - 6));
-    const ry1 = 3 + Math.floor(Math.random() * (BOARD_ROWS - 6));
-    const rx2 = 3 + Math.floor(Math.random() * (BOARD_COLS - 6));
-    const ry2 = 3 + Math.floor(Math.random() * (BOARD_ROWS - 6));
+    const spotNpc = findValidRoomSpot();
+    const uidNpc = `var-npc-${Date.now()}`;
+    const npcWithRoom = {
+      ...npcQ,
+      sourceLabel: `📜 Misión NPC en Sala ${spotNpc.roomId}`,
+      tokenUid: uidNpc,
+    };
     setDmPlacedTokens((prev) => [
       ...prev.filter((t) => !t.isScenarioVar),
-      { uid: `var-npc-${Date.now()}`, x: rx1, y: ry1, kind: 'npc_quest', type: 'npc', label: npcQ.title, questData: npcQ, isScenarioVar: true },
-      { uid: `var-door-${Date.now() + 1}`, x: rx2, y: ry2, kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta Variable', isScenarioVar: true },
+      {
+        uid: uidNpc,
+        x: spotNpc.x,
+        y: spotNpc.y,
+        roomId: spotNpc.roomId,
+        kind: 'npc_quest',
+        type: 'npc',
+        icon: '📜',
+        label: `${npcQ.title} (Sala ${spotNpc.roomId})`,
+        questData: npcWithRoom,
+        isScenarioVar: true,
+      },
     ]);
     if (!silent) {
-      showToast?.(`🎲 Escenario variado (${pickedBiome}): Misión NPC (📜) y Puerta Secreta colocadas.`);
+      showToast?.(`🎲 Escenario variado: Misión NPC (📜) colocada en Sala ${spotNpc.roomId}.`);
     }
   };
 
-  // Auto-inyectar variación viva (Misión NPC clicable + Puerta Secreta) al cargar cualquier misión oficial
+  // Auto-inyectar variación ordenada en una sala real al cargar cualquier misión oficial
   useEffect(() => {
     setV7LairUsed(false);
     setRoundNum(1);
     setTurnPhase('heroes');
+    setPendingNextBonus(null);
     randomizeScenarioVariability(true);
   }, [selectedMapId]);
 
-  const openV7RandomFrom = (pool, sourceLabel, kind = 'event') => {
-    let candidates = pool;
-    if (pool === ABISMO_EVENTS_AND_LAIRS_V7 && v7LairUsed) {
-      candidates = pool.filter((e) => e.type !== 'Guarida');
+  const openV7RandomFrom = (categoryOrPool, sourceLabel, kind = 'event') => {
+    let category = categoryOrPool;
+    if (Array.isArray(categoryOrPool)) {
+      if (categoryOrPool === ABISMO_EVENTS_AND_LAIRS_V7) category = 'event_lair';
+      else if (categoryOrPool === ABISMO_HALLWAY_EVENTS_V7) category = 'hallway';
+      else if (categoryOrPool === ABISMO_BIOME_EVENTS_V7) category = 'biome';
+      else if (categoryOrPool === ABISMO_CLUE_EVENTS_V7) category = 'clue';
+      else category = 'twist';
     }
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    const picked = drawUniqueProceduralCard(category, usedProceduralIdsRef.current, v7LairUsed);
     if (!picked) return;
     if (picked.type === 'Guarida') setV7LairUsed(true);
-    setV7HeroTarget(heroes[0]?.id || 'ALL');
+    setV7HeroTarget(picked.defaultAllHeroes ? 'ALL' : heroes[0]?.id || 'ALL');
     setV7EventModal({
       ...picked,
+      category,
       sourceLabel,
       modalKind: picked.type === 'Guarida' ? 'lair' : kind,
     });
   };
 
+  const fulfillPendingNextBonus = (heroIdForBonus) => {
+    if (!pendingNextBonus) return;
+    const targetId = heroIdForBonus || heroes[0]?.id || 'ALL';
+    if (onDispatchHeroEvent) {
+      onDispatchHeroEvent(targetId, {
+        kind: 'treasure',
+        icon: '✨',
+        title: `¡Bono Cumplido!: ${pendingNextBonus.label}`,
+        badge: 'Pista / Evento anterior cumplido',
+        narrative: `Tal como indicaba la pista anterior, al revisar encuentras: ${pendingNextBonus.label}.`,
+        goldDelta: pendingNextBonus.goldBonus || 0,
+        materials:
+          pendingNextBonus.materialId && pendingNextBonus.materialQty
+            ? [{ id: pendingNextBonus.materialId, qty: pendingNextBonus.materialQty }]
+            : [],
+      });
+    }
+    setPendingNextBonus(null);
+  };
+
   const drawV7Treasure = () => {
-    const picked = ABISMO_TREASURE_DECK_V7[Math.floor(Math.random() * ABISMO_TREASURE_DECK_V7.length)];
+    const picked = drawUniqueProceduralCard('treasure', usedProceduralIdsRef.current, v7LairUsed);
     if (!picked) return;
+    if (pendingNextBonus) {
+      fulfillPendingNextBonus(heroes[0]?.id || 'ALL');
+    }
     if (picked.kind === 'event') {
-      openV7RandomFrom(ABISMO_EVENTS_AND_LAIRS_V7, '💎 Mazo de Tesoros · ¡Suceso / Guarida!', 'event');
+      openV7RandomFrom('event_lair', '💎 Mazo de Tesoros · ¡Suceso / Guarida!', 'event');
       return;
     }
     setV7HeroTarget(heroes[0]?.id || 'ALL');
     setV7EventModal({
       ...picked,
+      category: 'treasure',
       sourceLabel: '💎 Mazo de Tesoros',
       modalKind: picked.kind === 'negative' ? 'trap' : 'treasure',
     });
@@ -705,8 +812,23 @@ export default function TacticalBoard({
   const dispatchV7Outcome = (outcomeObj, isFail = false) => {
     if (!v7EventModal) return;
     const base = outcomeObj || v7EventModal;
+    // 1. Si el resultado activa un bono para el próximo mueble/cofre, guardarlo de verdad
+    if (base.nextBonus) {
+      setPendingNextBonus(base.nextBonus);
+      showToast?.(`✨ Bono activado: ${base.nextBonus.label}`);
+    }
+    // 2. Si el resultado marca un objetivo real en otra sala del mapa, colocarlo automáticamente en una sala válida
+    if (base.spawnMapObjective) {
+      const roomPlaced = placeObjectiveInRealRoom(base.spawnMapObjective);
+      showToast?.(`📍 Objetivo marcado en el tablero: Sala ${roomPlaced} (haz clic al llegar).`);
+    }
+    // 3. Si el evento era un marcador del tablero ya completado, retirarlo al cobrarlo
+    if (v7EventModal.tokenUid) {
+      setDmPlacedTokens((prev) => prev.filter((t) => t.uid !== v7EventModal.tokenUid));
+    }
+    // 4. Enviar al celular SOLO si hay cambios reales (oro, objetos, PC/PM, fama, materiales o estado)
     if (onDispatchHeroEvent && hasHeroPayload(base)) {
-      onDispatchHeroEvent(v7HeroTarget || 'ALL', {
+      onDispatchHeroEvent(v7EventModal.defaultAllHeroes ? 'ALL' : v7HeroTarget || 'ALL', {
         kind: isFail ? 'trap' : v7EventModal.modalKind || 'event',
         icon: v7EventModal.icon || '✨',
         title: v7EventModal.title,
@@ -892,6 +1014,9 @@ export default function TacticalBoard({
   };
 
   const examineFurnitureHere = (furnitureKey) => {
+    if (pendingNextBonus) {
+      fulfillPendingNextBonus(effectiveHeroId || heroes[0]?.id || 'ALL');
+    }
     const pool = FURNITURE_DECK.filter(
       (c) => c.furniture === furnitureKey || c.furniture === 'Genérico'
     );
@@ -2144,7 +2269,7 @@ export default function TacticalBoard({
                 </g>
               );
             })}
-            {/* FICHAS COLOCADAS LIBREMENTE POR EL DM (Monstruos, Guaridas, Trampas Secretas, Puertas Secretas, Misiones NPC) */}
+            {/* FICHAS COLOCADAS EN EL TABLERO (NUNCA se borran por clic accidental; clic abre su detalle/acción) */}
             {dmPlacedTokens.map((tk) => {
               const px = MARGIN_LEFT + tk.x * CELL;
               const py = MARGIN_TOP + tk.y * CELL;
@@ -2156,14 +2281,21 @@ export default function TacticalBoard({
                     e.stopPropagation();
                     if (tk.kind === 'npc_quest' && tk.questData) {
                       setV7HeroTarget(heroes[0]?.id || 'ALL');
-                      setV7EventModal({ ...tk.questData, modalKind: 'event' });
+                      setV7EventModal({ ...tk.questData, tokenUid: tk.uid, modalKind: 'event' });
                       return;
                     }
-                    setDmPlacedTokens((prev) => prev.filter((item) => item.uid !== tk.uid));
-                    showToast?.(`🗑️ Retirado del tablero: ${tk.label}`);
+                    setV7EventModal({
+                      icon: tk.icon || (tk.kind === 'secret_door' ? '🚪' : tk.kind === 'trap' ? '⚠️' : '👹'),
+                      title: tk.label,
+                      sourceLabel: tk.roomId ? `Marcador en Sala ${tk.roomId}` : 'Marcador del DM en Tablero',
+                      narrative: `Elemento colocado en el tablero (${tk.label}). Puedes dejarlo en el mapa o retirarlo cuando se resuelva.`,
+                      tokenUid: tk.uid,
+                      isBoardTokenInfo: true,
+                      modalKind: 'event',
+                    });
                   }}
                 >
-                  <title>{tk.kind === 'npc_quest' ? `${tk.label} (Clic para abrir narrativa y opciones)` : `${tk.label} (Clic para retirar)`}</title>
+                  <title>{tk.label} (Clic para ver opciones)</title>
                   {tk.kind === 'trap' ? (
                     <TrapSVG type={tk.type} px={px} py={py} cell={CELL} />
                   ) : tk.kind === 'secret_door' ? (
@@ -2171,7 +2303,7 @@ export default function TacticalBoard({
                   ) : tk.kind === 'npc_quest' ? (
                     <g>
                       <circle cx={px + CELL / 2} cy={py + CELL / 2} r={CELL * 0.44} fill="#b45309" stroke="#fde047" strokeWidth="2.2" />
-                      <text x={px + CELL / 2} y={py + CELL / 2 + 4.5} textAnchor="middle" fontSize="13">📜</text>
+                      <text x={px + CELL / 2} y={py + CELL / 2 + 4.5} textAnchor="middle" fontSize="13">{tk.icon || '📜'}</text>
                     </g>
                   ) : (
                     <MonsterIconSVG type={tk.type} px={px} py={py} cell={CELL} info={{ isBoss: tk.label.includes('Jefe') }} />
@@ -2228,47 +2360,54 @@ export default function TacticalBoard({
               </div>
             )}
 
-            {/* BARRA RÁPIDA DEL DM (SIEMPRE A LA MANO SOBRE EL TABLERO) */}
+            {/* BONO ACTIVO PROMETIDO EN PRÓXIMO MUEBLE / TESORO */}
+            {pendingNextBonus && (
+              <div className="mb-2 px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-500/70 text-emerald-200 text-xs font-bold flex items-center justify-between gap-2">
+                <span>✨ Bono pendiente en próximo mueble o tesoro: <strong>{pendingNextBonus.label}</strong></span>
+                <button
+                  type="button"
+                  onClick={() => setPendingNextBonus(null)}
+                  className="px-2 py-0.5 rounded bg-slate-900 text-slate-300 text-[10px] cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* BARRA RÁPIDA DEL DM (LIMPIA, SIN D20 INNECESARIO Y 100% CONECTADA) */}
             <div className="mb-2.5 p-2 rounded-xl bg-slate-950/90 border border-amber-500/40 flex flex-wrap items-center gap-1.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setD20ModalOpen(true)}
-                className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black cursor-pointer"
-              >
-                🎲 Tirada D20
-              </button>
               <button
                 type="button"
                 onClick={drawV7Treasure}
                 className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black cursor-pointer"
-                title="Mazo único de Tesoros: incluye Oro, Pócimas, Trampas, Monstruos Errantes, Eventos y Guaridas"
+                title="Mazo único de Tesoros: Oro, Pócimas, Equipo, Trampas, Monstruos Errantes, Eventos y Guaridas"
               >
                 💎 Robar Tesoro
               </button>
               <button
                 type="button"
-                onClick={() => openV7RandomFrom(ABISMO_HALLWAY_EVENTS_V7, '🚪 Evento de Pasillo', 'event')}
+                onClick={() => openV7RandomFrom('hallway', '🚪 Evento de Pasillo', 'event')}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold cursor-pointer"
               >
                 🚪 Pasillo
               </button>
               <button
                 type="button"
-                onClick={() => openV7RandomFrom(ABISMO_BIOME_EVENTS_V7, '🌲 Evento de Bioma', 'event')}
+                onClick={() => openV7RandomFrom('biome', '🌲 Evento de Bioma', 'event')}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-200 font-bold cursor-pointer"
               >
                 🌲 Bioma
               </button>
               <button
                 type="button"
-                onClick={() => openV7RandomFrom(ABISMO_CLUE_EVENTS_V7, '🔍 Pista de Mazmorra', 'event')}
+                onClick={() => openV7RandomFrom('clue', '🔍 Pista de Mazmorra', 'event')}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-200 font-bold cursor-pointer"
               >
                 🔍 Pista
               </button>
               <button
                 type="button"
-                onClick={() => openV7RandomFrom(ABISMO_EPIC_TWISTS_V7, '⚡ Giro Épico', 'event')}
+                onClick={() => openV7RandomFrom('twist', '⚡ Giro Épico', 'event')}
                 className="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-black cursor-pointer"
               >
                 ⚡ Giro Épico
@@ -4382,10 +4521,10 @@ export default function TacticalBoard({
         </div>
       )}
 
-      {/* ==================== MODAL UNIFICADO DE TESOROS / EVENTOS / PISTAS / GIROS (LIMPIO, ESPACIOSO Y COHERENTE) ==================== */}
+      {/* ==================== MODAL UNIFICADO DE TESOROS / EVENTOS / PISTAS / GIROS (NARRATIVA GRANDE Y CERO TEXTOS TÉCNICOS) ==================== */}
       {v7EventModal && (() => {
         const formatDeltaSummary = (o) => {
-          if (!o) return 'Sin cambios de estado ni botín.';
+          if (!o) return '';
           const parts = [];
           if (o.goldDelta) parts.push(`${o.goldDelta > 0 ? '+' : ''}${o.goldDelta} MO`);
           if (o.pcDelta) parts.push(`${o.pcDelta > 0 ? '+' : ''}${o.pcDelta} PC`);
@@ -4394,7 +4533,9 @@ export default function TacticalBoard({
           if (o.items?.length) parts.push(...o.items.map((it) => `🎁 ${it.name}`));
           if (o.materials?.length) parts.push(...o.materials.map((m) => `🎒 +${m.qty} Material`));
           if (o.statusAdded) parts.push(`⚡ ${o.statusAdded.label}`);
-          return parts.length > 0 ? parts.join(' · ') : 'Solo narrativa (sin envío al celular).';
+          if (o.nextBonus) parts.push(`✨ ${o.nextBonus.label}`);
+          if (o.spawnMapObjective) parts.push(`📍 Marca objetivo en el mapa`);
+          return parts.join(' · ');
         };
         const hasD20 = !!v7EventModal.d20Check && !!v7EventModal.successOutcome;
         const anyPayload =
@@ -4408,7 +4549,7 @@ export default function TacticalBoard({
             onClick={() => setV7EventModal(null)}
           >
             <div
-              className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 border-2 border-amber-400/80 p-6 space-y-4 shadow-2xl"
+              className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 border-2 border-amber-400/80 p-6 space-y-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Cabecera */}
@@ -4430,12 +4571,17 @@ export default function TacticalBoard({
                 </button>
               </div>
 
-              {/* PRUEBA D20 GIGANTE Y MUY VISIBLE (Solo si el evento realmente pide tirada D20) */}
+              {/* Narrativa GRANDE y muy legible para leer en voz alta */}
+              <div className="p-5 rounded-2xl bg-black/50 border border-amber-500/25 text-lg sm:text-xl text-amber-50 leading-relaxed">
+                {v7EventModal.narrative}
+              </div>
+
+              {/* Prueba D20 destacada (solo si aplica) */}
               {v7EventModal.d20Check && (
-                <div className="p-4 rounded-2xl bg-indigo-950/75 border-2 border-indigo-400/80 flex flex-wrap items-center justify-between gap-2">
+                <div className="p-3.5 rounded-2xl bg-indigo-950/75 border-2 border-indigo-400/80 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-[10px] font-black uppercase tracking-widest text-indigo-300">
-                      🎲 Prueba D20 Requerida
+                      🎲 Tirada Requerida
                     </div>
                     <div className="text-base font-black text-white">
                       {v7EventModal.d20Check.skill} ({v7EventModal.d20Check.pillar})
@@ -4447,134 +4593,139 @@ export default function TacticalBoard({
                 </div>
               )}
 
-              {/* Narrativa */}
-              <div className="p-4 rounded-2xl bg-black/45 border border-white/10 text-base text-amber-50 leading-relaxed">
-                {v7EventModal.narrative}
-              </div>
-
-              {/* Vista Previa Clara de Recompensas / Consecuencias ANTES de pulsar */}
+              {/* Vista previa limpia de resultados (SIN frases técnicas tontas) */}
               {hasD20 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                  <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-600/50 space-y-1">
-                    <div className="font-black text-emerald-300">✅ Si Superan (≥ CD {v7EventModal.d20Check.cd}):</div>
-                    <div className="text-emerald-100 font-bold">{formatDeltaSummary(v7EventModal.successOutcome)}</div>
-                    <p className="text-[11px] text-slate-300 leading-snug">{v7EventModal.successOutcome.narrative}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-600/50 space-y-1.5">
+                    <div className="font-black text-emerald-300 text-sm">✅ Si Superan (≥ {v7EventModal.d20Check.cd})</div>
+                    {formatDeltaSummary(v7EventModal.successOutcome) && (
+                      <div className="text-amber-200 font-black">{formatDeltaSummary(v7EventModal.successOutcome)}</div>
+                    )}
+                    <p className="text-xs text-slate-200 leading-relaxed">{v7EventModal.successOutcome.narrative}</p>
                   </div>
                   {v7EventModal.failOutcome && (
-                    <div className="p-3 rounded-xl bg-rose-950/35 border border-rose-600/50 space-y-1">
-                      <div className="font-black text-rose-300">❌ Si Fallan (&lt; CD {v7EventModal.d20Check.cd}):</div>
-                      <div className="text-rose-100 font-bold">{formatDeltaSummary(v7EventModal.failOutcome)}</div>
-                      <p className="text-[11px] text-slate-300 leading-snug">{v7EventModal.failOutcome.narrative}</p>
+                    <div className="p-3.5 rounded-xl bg-rose-950/35 border border-rose-600/50 space-y-1.5">
+                      <div className="font-black text-rose-300 text-sm">❌ Si Fallan (&lt; {v7EventModal.d20Check.cd})</div>
+                      {formatDeltaSummary(v7EventModal.failOutcome) && (
+                        <div className="text-rose-200 font-black">{formatDeltaSummary(v7EventModal.failOutcome)}</div>
+                      )}
+                      <p className="text-xs text-slate-200 leading-relaxed">{v7EventModal.failOutcome.narrative}</p>
                     </div>
                   )}
                 </div>
-              ) : anyPayload ? (
-                <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-600/50 text-xs space-y-1.5">
-                  <div className="font-black text-emerald-300">🎁 Recompensa / Efecto Exacto:</div>
-                  <div className="text-sm font-black text-amber-200">{formatDeltaSummary(v7EventModal)}</div>
+              ) : formatDeltaSummary(v7EventModal) ? (
+                <div className="p-4 rounded-xl bg-emerald-950/35 border border-emerald-600/50 text-xs space-y-2">
+                  <div className="text-base font-black text-amber-200">{formatDeltaSummary(v7EventModal)}</div>
                   {(v7EventModal.items || []).map((it, idx) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-slate-950/85 border border-amber-500/40 space-y-0.5 text-[11px]">
+                    <div key={idx} className="p-3 rounded-xl bg-slate-950/85 border border-amber-500/40 space-y-1 text-xs">
                       <div className="font-black text-amber-200">{it.name} · <span className="text-sky-300">{it.type}</span></div>
                       {it.usableBy && <div className="text-rose-300">👤 Quién puede usarlo: {it.usableBy}</div>}
-                      <div className="text-slate-200">{it.effect}</div>
+                      <div className="text-slate-200 leading-relaxed">{it.effect}</div>
                     </div>
                   ))}
                 </div>
               ) : null}
 
-              {/* Selector de Héroe objetivo (SOLO si hay algo que enviar/quitar) */}
-              {heroes.length > 0 && anyPayload && (
+              {/* Selector de Héroe (SOLO si hay algo real que entregar/quitar) */}
+              {heroes.length > 0 && anyPayload && !v7EventModal.defaultAllHeroes && (
                 <div className="flex flex-wrap items-center gap-2 text-xs bg-slate-900/70 p-2.5 rounded-xl border border-slate-800">
-                  <span className="font-bold text-slate-300">🎯 Destinatario:</span>
+                  <span className="font-bold text-slate-300">🎯 Héroe:</span>
                   <select
-                    value={v7EventModal.defaultAllHeroes ? 'ALL' : v7HeroTarget}
+                    value={v7HeroTarget}
                     onChange={(e) => setV7HeroTarget(e.target.value)}
                     className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-500/50 text-amber-200 font-bold"
                   >
-                    <option value="ALL">Todo el Grupo</option>
                     {heroes.map((h) => (
                       <option key={h.id} value={h.id}>
                         {h.name} ({h.className})
                       </option>
                     ))}
+                    <option value="ALL">Todo el Grupo</option>
                   </select>
                 </div>
               )}
 
-              {/* Botones Principales (Grid limpio, grande, NUNCA amontonado ni aplastado) */}
-              <div className="space-y-2 pt-1">
-                {hasD20 ? (
+              {/* Botones Principales Limpios */}
+              <div className="space-y-2.5 pt-1">
+                {v7EventModal.isBoardTokenInfo ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setV7EventModal(null)}
+                      className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs cursor-pointer"
+                    >
+                      ✓ Mantener en Tablero
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmPlacedTokens((prev) => prev.filter((t) => t.uid !== v7EventModal.tokenUid));
+                        setV7EventModal(null);
+                      }}
+                      className="w-full py-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-black text-xs cursor-pointer"
+                    >
+                      🗑️ Retirar del Tablero
+                    </button>
+                  </div>
+                ) : hasD20 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => dispatchV7Outcome(v7EventModal.successOutcome, false)}
-                      className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer shadow"
+                      className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm cursor-pointer shadow"
                     >
-                      {hasHeroPayload(v7EventModal.successOutcome)
-                        ? '✅ Superaron → Enviar Recompensa'
-                        : '✅ Superaron (Continuar)'}
+                      ✅ Superaron
                     </button>
                     {v7EventModal.failOutcome && (
                       <button
                         type="button"
                         onClick={() => dispatchV7Outcome(v7EventModal.failOutcome, true)}
-                        className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-black text-xs cursor-pointer shadow"
+                        className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-black text-sm cursor-pointer shadow"
                       >
-                        {hasHeroPayload(v7EventModal.failOutcome)
-                          ? '❌ Fallaron → Aplicar Consecuencia'
-                          : '❌ Fallaron (Continuar)'}
+                        ❌ Fallaron
                       </button>
                     )}
                   </div>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (v7EventModal.defaultAllHeroes) setV7HeroTarget('ALL');
-                      dispatchV7Outcome(v7EventModal, v7EventModal.kind === 'negative');
-                    }}
+                    onClick={() => dispatchV7Outcome(v7EventModal, v7EventModal.kind === 'negative')}
                     className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm cursor-pointer shadow"
                   >
-                    {anyPayload ? '📲 Aplicar y Enviar al Celular' : '✓ Entendido y Cerrar'}
+                    {anyPayload || v7EventModal.spawnMapObjective || v7EventModal.nextBonus ? '✓ Aplicar' : '✓ Cerrar'}
                   </button>
                 )}
 
-                {/* Fila secundaria ordenada: Colocar en Tablero (solo si aplica) + Sacar Otro */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {v7EventModal.boardSpawn && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPendingBoardPlacement(v7EventModal.boardSpawn);
-                        setV7EventModal(null);
-                      }}
-                      className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer"
-                    >
-                      📍 Colocar en Tablero ({v7EventModal.boardSpawn.label})
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (v7EventModal.modalKind === 'treasure' || v7EventModal.modalKind === 'trap' || v7EventModal.modalKind === 'lair') {
-                        drawV7Treasure();
-                      } else if (v7EventModal.sourceLabel?.includes('Pasillo')) {
-                        openV7RandomFrom(ABISMO_HALLWAY_EVENTS_V7, '🚪 Evento de Pasillo', 'event');
-                      } else if (v7EventModal.sourceLabel?.includes('Bioma')) {
-                        openV7RandomFrom(ABISMO_BIOME_EVENTS_V7, '🌲 Evento de Bioma', 'event');
-                      } else if (v7EventModal.sourceLabel?.includes('Pista')) {
-                        openV7RandomFrom(ABISMO_CLUE_EVENTS_V7, '🔍 Pista de Mazmorra', 'event');
-                      } else {
-                        openV7RandomFrom(ABISMO_EPIC_TWISTS_V7, '⚡ Giro Épico', 'event');
-                      }
-                    }}
-                    className={`w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200 font-bold text-xs cursor-pointer ${
-                      !v7EventModal.boardSpawn ? 'sm:col-span-2' : ''
-                    }`}
-                  >
-                    🎲 Sacar Otra Carta
-                  </button>
-                </div>
+                {!v7EventModal.isBoardTokenInfo && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {v7EventModal.boardSpawn && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingBoardPlacement(v7EventModal.boardSpawn);
+                          setV7EventModal(null);
+                        }}
+                        className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer"
+                      >
+                        📍 Colocar en Tablero ({v7EventModal.boardSpawn.label})
+                      </button>
+                    )}
+                    {v7EventModal.category && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (v7EventModal.category === 'treasure') drawV7Treasure();
+                          else openV7RandomFrom(v7EventModal.category, v7EventModal.sourceLabel, v7EventModal.modalKind);
+                        }}
+                        className={`w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200 font-bold text-xs cursor-pointer ${
+                          !v7EventModal.boardSpawn ? 'sm:col-span-2' : ''
+                        }`}
+                      >
+                        🎲 Sacar Otra Carta
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

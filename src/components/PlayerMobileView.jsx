@@ -72,20 +72,55 @@ import {
   FQ_SPELL_SCHOOLS,
   FQ_HERO_RANKS,
   FQ_WEAPON_PROPERTIES_GLOSSARY,
+  FQ_ARMORY_CATALOG,
 } from '../data/fetenquestExtendedData';
 
-// Enriquece automáticamente cualquier objeto (incluyendo equipo inicial de clase) para que SIEMPRE muestre tipo real, dados y efecto claro
+// Enriquece automáticamente cualquier objeto usando la Armería oficial de FetenQuest 4.1
 function enrichGearItem(raw) {
   const name = raw.name || 'Objeto';
-  const low = name.toLowerCase();
+  const low = name.toLowerCase().trim();
+
+  // 1. Buscar coincidencia exacta en la Armería de FetenQuest 4.1
+  const fqMatch = FQ_ARMORY_CATALOG.find((it) => {
+    const itLow = it.name.toLowerCase();
+    const firstPart = itLow.split('/')[0].trim();
+    return itLow === low || firstPart === low;
+  });
+
   const hasRealEffect =
+    (raw.effect && raw.effect !== 'Equipo inicial de clase') ||
     (raw.upgrade && raw.upgrade !== 'Equipo inicial de clase') ||
     (raw.special && raw.special !== 'Equipo inicial de clase') ||
     (raw.traits && raw.traits !== 'Equipo inicial de clase');
 
+  if (fqMatch) {
+    const hands = raw.hands || fqMatch.hands;
+    const tags = (raw.properties?.length ? raw.properties : fqMatch.tags) || [];
+    const usableBy = raw.usableBy || fqMatch.restrictions;
+    const baseEffect = hasRealEffect ? (raw.effect || raw.upgrade || raw.special || raw.traits) : fqMatch.traits;
+    const fullEffect = `${hands ? `[${hands}] ` : ''}${tags.length ? tags.map((t) => `[${t}]`).join(' ') + ' — ' : ''}${baseEffect}${usableBy ? ` · Quién puede usarla: ${usableBy}` : ''}`;
+    return {
+      ...raw,
+      type: raw.type || (fqMatch.cat === 'Armadura' ? 'Armadura' : fqMatch.cat === 'Apoyo' ? 'Herramienta' : 'Arma'),
+      dice: raw.dice || fqMatch.dc,
+      hands,
+      properties: tags,
+      usableBy,
+      effect: fullEffect,
+      isConsumable: fqMatch.dc === '1 uso',
+    };
+  }
+
   let type = raw.type;
   let dice = raw.dice || '';
-  let effect = hasRealEffect ? (raw.upgrade || raw.special || raw.traits) : '';
+  let effect = hasRealEffect ? (raw.effect || raw.upgrade || raw.special || raw.traits) : '';
+  if (raw.hands || raw.properties?.length || raw.usableBy) {
+    const prefix = [
+      raw.hands ? `[${raw.hands}]` : '',
+      ...(raw.properties || []).map((t) => `[${t}]`),
+    ].filter(Boolean).join(' ');
+    effect = `${prefix ? prefix + ' — ' : ''}${effect}${raw.usableBy ? ` · Quién puede usarla: ${raw.usableBy}` : ''}`;
+  }
   let isConsumable = false;
 
   // Extraer dados entre paréntesis del nombre si no vienen en dice (ej: "Espada Ancha (3 DC)")
@@ -2401,6 +2436,33 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                   const nextUses = isPerQuest ? { ...usesLeft, [abKey]: Math.max(0, rem - 1) } : usesLeft;
                                   if (isPerQuest) setUsesLeft(nextUses);
                                   await pushHeroUpdate({ ...hero, usesLeft: nextUses });
+
+                                  // Si es "Conjurar el Caos" del Hechicero del Caos, tirar automáticamente 2D6 en Vientos del Caos y explicar claro
+                                  if (ab.name.toLowerCase().includes('conjurar el caos')) {
+                                    const dA = Math.floor(Math.random() * 6) + 1;
+                                    const dB = Math.floor(Math.random() * 6) + 1;
+                                    const tot = dA + dB;
+                                    const chaosRow =
+                                      FQ_WINDS_OF_CHAOS.find((c) => c.roll === String(tot)) || FQ_WINDS_OF_CHAOS[6];
+                                    await notifyDMAction({
+                                      abilityName: `Conjurar el Caos (2D6: ${dA}+${dB} = ${tot})`,
+                                      attackDice: 0,
+                                      description: chaosRow.text,
+                                    });
+                                    setMobileInboxQueue((q) => [
+                                      ...q,
+                                      {
+                                        uid: `chaos-ab-${Date.now()}`,
+                                        kind: 'event',
+                                        icon: '🌀',
+                                        title: `Conjurar el Caos (2D6 = ${tot})`,
+                                        badge: `Dados: ${dA} + ${dB} (Puedes sumar hasta +4 sacrificando PM/PC antes de resolver)`,
+                                        narrative: chaosRow.text,
+                                      },
+                                    ]);
+                                    return;
+                                  }
+
                                   await notifyDMAction({
                                     abilityName: `${ab.name} (${fqHero.name.split('/')[0].trim()})`,
                                     attackDice: 0,
@@ -3104,6 +3166,25 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     <p className="text-stone-100 font-semibold">{meta.summary}</p>
                     <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700/50 text-rose-100">
                       <strong>🚫 Restricciones ({fqH?.size || 'Normal'}):</strong> {fqH?.restrictions || hero.restrictions}
+                    </div>
+                  </div>
+                  <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-rose-500/50 bg-rose-950/15">
+                    <h3 className="font-display text-sm font-bold text-rose-300">
+                      💀 ¿Qué es una Pifia y qué es un Crítico?
+                    </h3>
+                    <div className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
+                      <p>
+                        • <strong className="text-rose-300">Pifia en Magia (2D6 = 2, o 2–3 para Hechicero del Caos):</strong> El hechizo <strong>falla</strong>, pierdes tu acción y ese uso, y se tira automáticamente en la tabla de <strong>Vientos del Caos (2D6 − 2)</strong> sufriendo un efecto mágico peligroso.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">Crítico en Magia (2D6 = 12):</strong> ¡Éxito perfecto! El hechizo se lanza <strong>sin gastar su uso ni PM</strong> (y si era un pergamino, no se destruye).
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">Pifia en D20 (1 Natural):</strong> Fallo automático en la prueba de habilidad o salvación.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">Crítico en D20 (20 Natural):</strong> Éxito épico automático en la prueba.
+                      </p>
                     </div>
                   </div>
                   <div className="grimoire-panel rounded-2xl p-4 space-y-2">

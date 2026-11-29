@@ -481,3 +481,204 @@ export const ABISMO_EPIC_TWISTS_V7 = [
     boardSpawn: { kind: 'monster', type: 'orc', label: 'Refuerzo de Alarma' },
   },
 ];
+
+// ============================================================================
+// MOTOR PROCEDURAL SIN REPETICIONES (COHERENTE, VARIADO Y CON OBJETIVOS REALES)
+// Genera encuentros únicos que no se repiten, marcan objetivos en salas reales
+// del tablero y activan bonos reales en el próximo mueble o tesoro.
+// ============================================================================
+const pickRand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+const PROC_HALLWAY_SEEDS = [
+  {
+    icon: '🕯️',
+    title: 'Inscripción de un Explorador en el Muro',
+    d20Check: { skill: 'Percepción / Investigación', pillar: 'MEN', cd: 12 },
+    narrative: 'Junto a una antorcha apagada hay marcas frescas de tiza hechas por un aventurero anterior señalando un escondite en otro cuarto.',
+    successOutcome: {
+      narrative: 'Descifras las marcas: el próximo mueble o cofre que registren contendrá 30 MO extra y 1 Polvo Rúnico.',
+      nextBonus: { target: 'furniture', goldBonus: 30, materialId: 'polvo_runico', materialQty: 1, label: '+30 MO y +1 Polvo Rúnico en próximo mueble' },
+    },
+    failOutcome: { narrative: 'La tiza está borrada por la humedad y no logras descifrar nada.' },
+  },
+  {
+    icon: '🕸️',
+    title: 'Telaraña de Hilo Metálico',
+    d20Check: { skill: 'Agilidad / Sigilo', pillar: 'AGI', cd: 13 },
+    narrative: 'Unos hilos tensos cruzan el pasillo conectados a campanillas oxidadas que alertarían a los monstruos cercanos.',
+    successOutcome: { fameDelta: 1, narrative: 'Cortas los hilos en silencio absoluto sin alertar a nadie (+1 Fama).' },
+    failOutcome: { narrative: 'Las campanillas suenan con estrépito atrayendo a un explorador enemigo al pasillo.' },
+    boardSpawn: { kind: 'monster', type: 'goblin', label: 'Goblin Alertado' },
+  },
+  {
+    icon: '🩸',
+    title: 'Rastro de Sangre Fresca',
+    d20Check: { skill: 'Percepción / Rastreo', pillar: 'MEN', cd: 12 },
+    narrative: 'Gotas recientes guían hacia una sala más adelante donde alguien dejó caer parte de su equipo.',
+    successOutcome: {
+      narrative: 'Sigues el rastro y descubres exactamente en qué sala está el alijo abandonado (marcado en el tablero con 📍).',
+      spawnMapObjective: {
+        icon: '📍',
+        title: 'Alijo del Rastro de Sangre',
+        narrative: 'Al llegar a esta sala encuentras la mochila ensangrentada que señalaba el rastro en el pasillo.',
+        goldDelta: 45,
+        items: [{
+          name: 'Pócima de Curación',
+          type: 'Poción (Consumible · 1 uso)',
+          hands: 'Acción Gratuita',
+          usableBy: 'Todas las clases (no cura a No Muertos)',
+          rarity: 'comun',
+          price: 400,
+          effect: 'Restaura hasta 4 Puntos de Cuerpo perdidos.',
+        }],
+      },
+    },
+    failOutcome: { narrative: 'El rastro se pierde entre el polvo del suelo.' },
+  },
+  {
+    icon: '🌬️',
+    title: 'Eco de Pasos Pesados',
+    d20Check: { skill: 'Sigilo', pillar: 'AGI', cd: 13 },
+    narrative: 'Escuchas botas metálicas acercándose por un corredor paralelo. Puedes pegarte a la sombra para evitar el choque.',
+    successOutcome: { narrative: 'Permaneces inmóvil en la sombra y la patrulla pasa de largo sin verte.' },
+    failOutcome: { pcDelta: -1, narrative: 'Un chasquido te delata y recibes una pedrada o flechazo antes de cubrirte (−1 PC).' },
+  },
+];
+
+const PROC_BIOME_SEEDS = [
+  {
+    icon: '🍄',
+    title: 'Esporas Luminiscentes',
+    d20Check: { skill: 'Salvación Física (Aguante)', pillar: 'FUE', cd: 12 },
+    narrative: 'Hongos azulados en las grietas sueltan una nube de esporas brillantes al pasar junto a ellos.',
+    successOutcome: { pmDelta: 1, narrative: 'El aroma te despeja la mente (+1 PM).' },
+    failOutcome: { pcDelta: -1, narrative: 'Las esporas irritan tus pulmones (−1 PC).' },
+  },
+  {
+    icon: '❄️',
+    title: 'Escarcha en las Losas',
+    d20Check: { skill: 'Agilidad / Equilibrio', pillar: 'AGI', cd: 12 },
+    narrative: 'Una fina capa de hielo cubre el suelo de esta zona amenazando con derribar al primer descuidado.',
+    successOutcome: { narrative: 'Caminas con paso firme sin resbalar.' },
+    failOutcome: { pcDelta: -1, narrative: 'Resbalas golpeándote contra la piedra (−1 PC).' },
+  },
+  {
+    icon: '🔥',
+    title: 'Grieta de Vapor Ardiente',
+    d20Check: { skill: 'Agilidad / Esquivar', pillar: 'AGI', cd: 13 },
+    narrative: 'Una fisura en el suelo silba y libera una columna de vapor hirviendo.',
+    successOutcome: { narrative: 'Saltas hacia atrás justo antes de que brote el vapor.' },
+    failOutcome: { pcDelta: -2, narrative: 'El vapor abrasador te alcanza de lleno (−2 PC).' },
+  },
+  {
+    icon: '🕯️',
+    title: 'Bóveda de Ecos Antiguos',
+    d20Check: { skill: 'Mente / Voluntad', pillar: 'MEN', cd: 13 },
+    narrative: 'Susurros de antiguos guerreros resuenan en las paredes ofreciendo un consejo táctico a quien sepa escucharlos.',
+    successOutcome: {
+      narrative: 'Comprendes el aviso: el próximo cofre o mueble que revises te dará +25 MO y +1 Acero Templado extra.',
+      nextBonus: { target: 'furniture', goldBonus: 25, materialId: 'acero_templado', materialQty: 1, label: '+25 MO y +1 Acero Templado en próximo mueble' },
+    },
+    failOutcome: { pmDelta: -1, narrative: 'Los ecos se vuelven lamentos que turban tu mente (−1 PM).' },
+  },
+];
+
+const PROC_CLUE_SEEDS = [
+  {
+    icon: '🗝️',
+    title: 'Pista: Compartimento Oculto en Otra Sala',
+    d20Check: { skill: 'Investigación / Percepción', pillar: 'MEN', cd: 13 },
+    narrative: 'Encuentras un dibujo grabado en el reverso de una tabla que señala un escondite dentro de otra habitación de la mazmorra.',
+    successOutcome: {
+      narrative: 'Identificas la sala exacta del escondite (marcada en el tablero con 📍). Al llegar allí podrás cobrar su contenido.',
+      spawnMapObjective: {
+        icon: '📍',
+        title: 'Escondite de la Pista',
+        narrative: 'Al revisar la losa marcada en el dibujo encuentras un compartimento sellado con monedas y un pergamino.',
+        goldDelta: 55,
+        items: [{
+          name: 'Pergamino de Cura Corporal',
+          type: 'Pergamino Mágico (1 solo uso)',
+          hands: 'Acción Normal',
+          usableBy: 'Todas las clases (−1 por armadura metálica si no eres lanzador)',
+          rarity: 'comun',
+          price: 250,
+          properties: ['1 solo uso'],
+          effect: 'Restaura hasta 4 Puntos de Cuerpo perdidos a ti o a un héroe visible.',
+        }],
+      },
+    },
+    failOutcome: { narrative: 'El dibujo está demasiado borroso para ubicar la sala.' },
+  },
+  {
+    icon: '📖',
+    title: 'Pista: Diario del Alquimista',
+    d20Check: { skill: 'Arcano / Investigación', pillar: 'MEN', cd: 12 },
+    narrative: 'Unas páginas arrancadas explican cómo reconocer frascos útiles escondidos en los muebles de esta mazmorra.',
+    successOutcome: {
+      narrative: 'Memorizas la fórmula: el próximo mueble o tesoro que revisen otorgará +1 Hierba Lunar y +20 MO garantizados.',
+      nextBonus: { target: 'furniture', goldBonus: 20, materialId: 'hierba_lunar', materialQty: 1, label: '+20 MO y +1 Hierba Lunar en próximo mueble' },
+    },
+    failOutcome: { narrative: 'La tinta está corrida y no puedes leer las fórmulas.' },
+  },
+];
+
+const PROC_TWIST_SEEDS = [
+  {
+    icon: '⚔️',
+    title: '¡Emboscada desde la Retaguardia!',
+    narrative: 'Un grupo de exploradores enemigos corta la retirada desde una sala ya visitada. El DM coloca un Orco donde considere más táctico.',
+    boardSpawn: { kind: 'monster', type: 'orc', label: 'Orco de Retaguardia' },
+  },
+  {
+    icon: '💎',
+    title: '¡Cámara del Tesoro Revelada!',
+    narrative: 'Un mecanismo antiguo retumba abriendo un nicho secreto en otra sala del mapa (marcado con 📍). Quien llegue primero puede reclamarlo.',
+    spawnMapObjective: {
+      icon: '📍',
+      title: 'Nicho Secreto Abierto',
+      narrative: 'Dentro del nicho recién abierto reluce un cofre con 70 MO y un Amuleto protector.',
+      goldDelta: 70,
+      fameDelta: 1,
+    },
+  },
+  {
+    icon: '⚡',
+    title: '¡Sobrecarga de los Vientos de la Magia!',
+    narrative: 'Una oleada arcana recorre toda la mazmorra: todos los héroes recuperan +1 Punto de Mente de inmediato.',
+    defaultAllHeroes: true,
+    pmDelta: 1,
+  },
+];
+
+export function drawUniqueProceduralCard(category, usedIdsSet = new Set(), lairUsed = false) {
+  let pool = [];
+  if (category === 'treasure') {
+    pool = ABISMO_TREASURE_DECK_V7;
+  } else if (category === 'event_lair') {
+    pool = lairUsed
+      ? ABISMO_EVENTS_AND_LAIRS_V7.filter((e) => e.type !== 'Guarida')
+      : ABISMO_EVENTS_AND_LAIRS_V7;
+  } else if (category === 'hallway') {
+    pool = [...ABISMO_HALLWAY_EVENTS_V7, ...PROC_HALLWAY_SEEDS];
+  } else if (category === 'biome') {
+    pool = [...ABISMO_BIOME_EVENTS_V7, ...PROC_BIOME_SEEDS];
+  } else if (category === 'clue') {
+    pool = [...ABISMO_CLUE_EVENTS_V7, ...PROC_CLUE_SEEDS];
+  } else if (category === 'twist') {
+    pool = [...ABISMO_EPIC_TWISTS_V7, ...PROC_TWIST_SEEDS];
+  }
+
+  let available = pool.filter((item) => !usedIdsSet.has(item.id || item.title));
+  if (available.length === 0) {
+    // Si se agotó todo el mazo de esta categoría, se baraja de nuevo
+    pool.forEach((item) => usedIdsSet.delete(item.id || item.title));
+    available = pool;
+  }
+
+  const picked = pickRand(available);
+  if (picked) {
+    usedIdsSet.add(picked.id || picked.title);
+  }
+  return picked;
+}
