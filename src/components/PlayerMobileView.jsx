@@ -85,7 +85,11 @@ function enrichGearItem(raw) {
   const fqMatch = FQ_ARMORY_CATALOG.find((it) => {
     const itLow = it.name.toLowerCase();
     const parts = itLow.split('/').map((p) => p.trim());
-    return itLow === cleanLow || parts.includes(cleanLow);
+    return (
+      itLow === cleanLow ||
+      parts.includes(cleanLow) ||
+      (cleanLow === 'yelmo' && it.id === 'def_yelmo')
+    );
   });
 
   const hasRealEffect =
@@ -97,9 +101,17 @@ function enrichGearItem(raw) {
   if (fqMatch) {
     const type =
       raw.type ||
-      (fqMatch.cat === 'Armadura' ? 'Armadura' : fqMatch.cat === 'Apoyo' ? 'Herramienta' : 'Arma');
+      (fqMatch.cat === 'Armadura'
+        ? 'Armadura'
+        : fqMatch.cat === 'Accesorio'
+          ? 'Accesorio'
+          : fqMatch.cat === 'Apoyo'
+            ? 'Herramienta'
+            : 'Arma');
     const dice = raw.dice || fqMatch.dc;
     const hands = raw.hands || fqMatch.hands;
+    const material = raw.material || fqMatch.material || '';
+    const rarity = raw.rarity || fqMatch.rarity || 'comun';
     const tags = (raw.properties?.length ? raw.properties : fqMatch.tags) || [];
     const restriction = raw.restriction || raw.usableBy || fqMatch.restrictions;
     const isCustomMagic = raw.rarity && raw.rarity !== 'comun' && hasRealEffect;
@@ -110,13 +122,15 @@ function enrichGearItem(raw) {
     const atkDiceMatch =
       type === 'Arma' || type === 'Artefacto' ? String(dice || name).match(/(\d+)\s*dc/i) : null;
     const defDiceMatch =
-      type === 'Armadura' ? String(dice || name).match(/\+(\d+)\s*def/i) : null;
+      type === 'Armadura' || type === 'Accesorio' ? String(dice || name).match(/\+(\d+)\s*def/i) : null;
 
     return {
       ...raw,
       type,
       dice,
       hands,
+      material,
+      rarity,
       properties: tags,
       restriction,
       usableBy: restriction,
@@ -1038,6 +1052,22 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const effectiveMaxPC = Math.max(1, (hero.maxPC || 6) + equipPCBonus);
   const effectiveMaxPM = Math.max(0, (hero.maxPM || 3) + equipPMBonus);
 
+  // Conteo real de piezas de Armadura Metálica (Hierro/Acero) y bonos a Vientos de la Magia
+  const enrichedEquippedForMagic = (hero.inventory || [])
+    .filter((it) => it && it.equipped)
+    .map(enrichGearItem);
+  const metallicArmorCount = enrichedEquippedForMagic.filter((it) => {
+    const txt = `${it.material || ''} ${(it.properties || []).join(' ')} ${it.effectText || ''}`.toLowerCase();
+    const isNonMetal = txt.includes('no metálica') || txt.includes('no metalica') || txt.includes('mithril') || txt.includes('aleación rúnica');
+    if (isNonMetal) return false;
+    return txt.includes('armadura metálica') || txt.includes('armadura metalica') || txt.includes('metal pesado');
+  }).length;
+  const windsBonusFromGear = enrichedEquippedForMagic.reduce((sum, it) => {
+    const txt = `${it.dice || ''} ${(it.properties || []).join(' ')} ${it.effectText || ''}`.toLowerCase();
+    const m = txt.match(/\+(\d+)\s*(?:automático a todas tus tiradas de )?vientos/);
+    return sum + (m ? Number(m[1]) : 0);
+  }, 0);
+
   const showToast = (msg) => {
     setActionToast(msg);
     setTimeout(() => setActionToast(null), 3000);
@@ -1550,42 +1580,69 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     );
 
   const castSpell = async (sp) => {
-    if (usedSpells.includes(sp.id)) return;
+    if (!sp.fqSpellKey && usedSpells.includes(sp.id)) return;
     const curPM = hero.currentPM ?? effectiveMaxPM;
     if ((sp.costPM || 0) > curPM) {
       showToast(`⚠️ Necesitas ${sp.costPM} PM para lanzar ${sp.name}.`);
       return;
     }
 
-    // TIRADA AUTOMÁTICA DE VIENTOS DE LA MAGIA (2D6) Y VIENTOS DEL CAOS (SI PIFIA O HECHIZO DE CAOS)
+    // ==================== VIENTOS DE LA MAGIA (REGLAS OFICIALES FETENQUEST 4.1) ====================
+    // - En Shock (0 PM): solo tiras 1D6 en lugar de 2D6
+    // - Penalizador: -1 por cada pieza de Armadura Metálica (Hierro/Acero) equipada
+    // - Bono: +1 por objetos como Amuleto del Saber Arcano
+    const inShock = curPM <= 0;
     const d1 = Math.floor(Math.random() * 6) + 1;
-    const d2 = Math.floor(Math.random() * 6) + 1;
-    const total2d6 = d1 + d2;
-    const isDoubles = d1 === d2;
+    const d2 = inShock ? 0 : Math.floor(Math.random() * 6) + 1;
+    const rawDiceSum = d1 + d2;
+    const isDoubles = !inShock && d1 === d2;
+    const isNaturalFumble = !inShock && rawDiceSum === 2;
+    const isNaturalCrit = !inShock && rawDiceSum === 12;
+
+    const totalMod = windsBonusFromGear - metallicArmorCount;
+    const finalWindsRoll = isNaturalFumble
+      ? 2
+      : isNaturalCrit
+        ? 12
+        : Math.max(2, Math.min(12, rawDiceSum + totalMod));
+
     const saberKey = (hero.magicSaber || '').toLowerCase().includes('divin')
       ? 'divino'
-      : (hero.magicSaber || '').toLowerCase().includes('rún')
+      : (hero.magicSaber || '').toLowerCase().includes('rún') || (hero.magicSaber || '').toLowerCase().includes('run')
         ? 'runico'
         : 'arcano';
-    const isChaosSpell =
-      (sp.school || '').toLowerCase().includes('caos') ||
-      (hero.fqHeroId === 'fq_hechicero_caos' && isDoubles);
+    const saberLabel = saberKey === 'divino' ? 'Saber Divino' : saberKey === 'runico' ? 'Saber Rúnico' : 'Saber Arcano';
 
     const windRow =
-      FQ_WINDS_OF_MAGIC.find((w) => total2d6 >= w.min && total2d6 <= w.max) || FQ_WINDS_OF_MAGIC[2];
+      FQ_WINDS_OF_MAGIC.find((w) => finalWindsRoll >= w.min && finalWindsRoll <= w.max) || FQ_WINDS_OF_MAGIC[2];
     const windText = windRow[saberKey] || windRow.arcano;
-    const isFumble = total2d6 === 2 || (hero.fqHeroId === 'fq_hechicero_caos' && total2d6 <= 3);
-    const isCrit = total2d6 === 12;
 
+    const isChaosCaster = hero.fqHeroId === 'fq_hechicero_caos';
+    const isFumble = isNaturalFumble || finalWindsRoll <= 2 || (isChaosCaster && finalWindsRoll <= 3);
+    const isCrit = isNaturalCrit || finalWindsRoll >= 12;
+    const isUnstableArcane = !isFumble && saberKey === 'arcano' && finalWindsRoll >= 3 && finalWindsRoll <= 4;
+    const isChaosDoubles = isChaosCaster && isDoubles;
+
+    // ¿Cuándo se activan los Vientos del Caos (2D6 - 2)?
+    // - Saber Rúnico NUNCA dispara Vientos del Caos.
+    // - Pifia en Saber Arcano / Divino -> SÍ (2D6 - 2).
+    // - Resultado 3-4 en Saber Arcano (si decide forzar el hechizo) -> SÍ (2D6 - 2).
+    // - Hechicero del Caos al sacar DOBLES en 2D6 -> SÍ (2D6 - 2).
     let chaosOutcome = null;
-    if ((isFumble && saberKey !== 'runico') || isChaosSpell) {
-      const cRoll = Math.max(
-        0,
-        Math.floor(Math.random() * 6) + Math.floor(Math.random() * 6) + (isFumble ? 0 : 2)
-      );
+    let chaosTriggerReason = '';
+    if (saberKey !== 'runico' && (isFumble || isUnstableArcane || isChaosDoubles)) {
+      const cd1 = Math.floor(Math.random() * 6) + 1;
+      const cd2 = Math.floor(Math.random() * 6) + 1;
+      const cRoll = Math.max(0, cd1 + cd2 - 2);
       chaosOutcome =
         FQ_WINDS_OF_CHAOS.find((c) => (cRoll <= 0 ? c.roll === '≤0' : c.roll === String(cRoll))) ||
         FQ_WINDS_OF_CHAOS[0];
+      chaosTriggerReason = isFumble
+        ? `Pifia en Vientos de la Magia (${finalWindsRoll})`
+        : isChaosDoubles
+          ? `Dobles (${d1}+${d2}) de Hechicero del Caos`
+          : `Magia Inestable (${finalWindsRoll} en Saber Arcano)`;
+      chaosOutcome = { ...chaosOutcome, diceText: `2D6 (${cd1}+${cd2}) − 2 = ${cRoll}`, reason: chaosTriggerReason };
     }
 
     // Si tiene Éter Canalizado activo y el hechizo es ofensivo, suma +1 DC y consume el buff
@@ -1593,7 +1650,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     const spellDice = sp.dice > 0 ? sp.dice + (hasEtherBuff ? 1 : 0) : 0;
 
     let nextPC = hero.currentPC ?? effectiveMaxPC;
-    let nextPM = isCrit ? curPM : Math.max(0, curPM - (sp.costPM || 0));
+    // Regla oficial: Crítico 12 NO gasta PM ni fase; Pifia en Saber Rúnico tampoco gasta PM ni fase
+    const keepPhaseAndPM = isCrit || (isFumble && saberKey === 'runico');
+    let nextPM = keepPhaseAndPM ? curPM : Math.max(0, curPM - (sp.costPM || 0));
     let nextEffects = hasEtherBuff && sp.dice > 0
       ? activeEffects.filter((e) => e.id !== 'cls_eter')
       : [...activeEffects];
@@ -1609,22 +1668,43 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       nextEffects = [...nextEffects.filter((e) => e.id !== sp.buff.id), sp.buff];
     }
 
+    // Actualizar spellRepeats (FetenQuest) o usedSpells (Clásico / Caos) en una sola escritura atómica
+    let nextSpellRepeats = spellRepeats;
+    let nextUsedSpells = usedSpells;
+    if (sp.fqSpellKey) {
+      if (!keepPhaseAndPM) {
+        const prevCount = Number(spellRepeats[sp.fqSpellKey] || 0);
+        nextSpellRepeats = { ...spellRepeats, [sp.fqSpellKey]: prevCount + 1 };
+        setSpellRepeats(nextSpellRepeats);
+      }
+    } else if (!keepPhaseAndPM) {
+      nextUsedSpells = [...usedSpells, sp.id];
+    }
+
     await pushHeroUpdate({
       ...hero,
       currentPC: nextPC,
       currentPM: nextPM,
-      usedSpells: isCrit ? usedSpells : [...usedSpells, sp.id],
+      usedSpells: nextUsedSpells,
+      spellRepeats: nextSpellRepeats,
       activeEffects: nextEffects,
     });
 
+    const modParts = [];
+    if (metallicArmorCount > 0) modParts.push(`−${metallicArmorCount} Metal`);
+    if (windsBonusFromGear > 0) modParts.push(`+${windsBonusFromGear} Equipo`);
+    const diceFormula = inShock
+      ? `1D6 (Shock): ${d1}${modParts.length ? ` (${modParts.join(', ')})` : ''} = ${finalWindsRoll}`
+      : `2D6 (${d1}+${d2})${modParts.length ? ` ${modParts.join(' ')}` : ''} = ${finalWindsRoll}`;
+
     await notifyDMAction({
-      abilityName: `Hechizo [${sp.school}]: ${sp.name} (Vientos 2D6 = ${total2d6}${isCrit ? ' CRÍTICO' : isFumble ? ' PIFIA' : ''})`,
+      abilityName: `Hechizo [${sp.school}]: ${sp.name} (Vientos ${finalWindsRoll}${isCrit ? ' CRÍTICO' : isFumble ? ' PIFIA' : ''})`,
       attackDice: isFumble ? 0 : finalSpellDice,
       damageType: sp.isFire ? 'Fuego' : 'Mágico',
       isMagic: true,
       isFire: Boolean(sp.isFire),
       isRanged: true,
-      description: `${isFumble ? '¡PIFIA! El hechizo falla.' : sp.desc} | Vientos (${total2d6}): ${windText}${chaosOutcome ? ` | 🌀 Vientos del Caos [${chaosOutcome.roll}]: ${chaosOutcome.text}` : ''}`,
+      description: `${isFumble ? '¡PIFIA! El hechizo falla.' : sp.desc} | Vientos (${diceFormula}): ${windText}${chaosOutcome ? ` | Vientos del Caos (${chaosOutcome.diceText}): ${chaosOutcome.text}` : ''}`,
     });
 
     setMobileInboxQueue((q) => [
@@ -1633,13 +1713,29 @@ export default function PlayerMobileView({ initialPlayerParam }) {
         uid: `wind-${Date.now()}`,
         kind: isFumble || chaosOutcome ? 'trap' : 'event',
         icon: isCrit ? '🌟' : isFumble ? '💀' : '✨',
-        title: `${sp.name} — Vientos de la Magia (2D6: ${d1}+${d2} = ${total2d6})`,
+        title: sp.name,
         badge: isCrit
-          ? '¡CRÍTICO 12! Hechizo lanzado SIN gastar uso ni PM'
+          ? `🌟 ¡CRÍTICO 12! Lanzado SIN gastar uso ni PM`
           : isFumble
-            ? '¡PIFIA! El hechizo falla y se activan Vientos del Caos'
-            : `Saber ${saberKey.toUpperCase()}`,
-        narrative: `${windText}${chaosOutcome ? `\n\n🌀 VIENTOS DEL CAOS [${chaosOutcome.roll}]: ${chaosOutcome.text}` : ''}`,
+            ? `💀 ¡PIFIA! El hechizo falla (${saberLabel})`
+            : `✨ Hechizo Lanzado · ${saberLabel}`,
+        narrative: isFumble
+          ? 'La energía mágica se descontrola entre tus manos y el conjuro no llega a manifestarse.'
+          : sp.desc,
+        windsBox: {
+          saberLabel,
+          diceFormula,
+          text: windText,
+          isCrit,
+          isFumble,
+        },
+        chaosBox: chaosOutcome
+          ? {
+              reason: chaosOutcome.reason,
+              diceText: chaosOutcome.diceText,
+              text: chaosOutcome.text,
+            }
+          : null,
       },
     ]);
   };
@@ -2420,11 +2516,28 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     <h4 className="font-display font-bold text-sm text-stone-100 mt-1.5">
                       {it.name}
                     </h4>
-                    {(it.hands || (it.properties && it.properties.length > 0)) && (
+                    {(it.hands || it.material || (it.properties && it.properties.length > 0)) && (
                       <div className="flex flex-wrap items-center gap-1 mt-1">
                         {it.hands && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-800/90 border border-stone-600/60 text-stone-200">
                             ✋ {it.hands}
+                          </span>
+                        )}
+                        {it.material && (
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded border ${
+                              it.material.toLowerCase().includes('metal pesado')
+                                ? 'bg-slate-900 border-slate-500 text-slate-200'
+                                : it.material.toLowerCase().includes('rúnica') || it.material.toLowerCase().includes('mithril')
+                                  ? 'bg-purple-950/80 border-purple-400/70 text-purple-200'
+                                  : 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200'
+                            }`}
+                          >
+                            {it.material.toLowerCase().includes('metal pesado')
+                              ? `⚙️ ${it.material}`
+                              : it.material.toLowerCase().includes('rúnica') || it.material.toLowerCase().includes('mithril')
+                                ? `✨ ${it.material}`
+                                : `🧵 ${it.material}`}
                           </span>
                         )}
                         {(it.properties || []).map((prop, pIdx) => {
@@ -2652,6 +2765,12 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                           { label: cl ? `🧥 ${cl.name}` : '🧥 Capa: Vacío', active: Boolean(cl) },
                           { label: `💍 Anillos: ${rings.length}/2`, active: rings.length > 0 },
                           { label: am ? `📿 ${am.name}` : '📿 Amuleto: 0/1', active: Boolean(am) },
+                          ...(metallicArmorCount > 0
+                            ? [{ label: `⚙️ Metal: −${metallicArmorCount} Vientos`, active: true, warn: true }]
+                            : []),
+                          ...(windsBonusFromGear > 0
+                            ? [{ label: `✨ Vientos: +${windsBonusFromGear}`, active: true }]
+                            : []),
                         ];
                         return (
                           <div className="p-2.5 rounded-2xl bg-stone-950/90 border border-stone-800 flex flex-wrap gap-1.5 text-[10px]">
@@ -2659,9 +2778,11 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                               <span
                                 key={idx}
                                 className={`px-2 py-1 rounded-lg font-bold border ${
-                                  sb.active
-                                    ? 'bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
-                                    : 'bg-stone-900/70 border-stone-800 text-stone-500'
+                                  sb.warn
+                                    ? 'bg-rose-950/70 border-rose-600/60 text-rose-200'
+                                    : sb.active
+                                      ? 'bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
+                                      : 'bg-stone-900/70 border-stone-800 text-stone-500'
                                 }`}
                               >
                                 {sb.label}
@@ -3162,10 +3283,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                 type="button"
                                 disabled={isExhausted}
                                 onClick={async () => {
-                                  const nextRep = { ...spellRepeats, [spId]: usedCount + 1 };
-                                  setSpellRepeats(nextRep);
                                   await castSpell({
                                     id: `${spId}_${usedCount}`,
+                                    fqSpellKey: spId,
                                     name: sp.name,
                                     school: sc.name,
                                     spellLevel: sc.level,
@@ -3173,7 +3293,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                     dice: 0,
                                     desc: sp.text,
                                   });
-                                  await pushHeroUpdate({ ...hero, spellRepeats: nextRep });
                                 }}
                                 className="w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
                               >
@@ -4749,8 +4868,50 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               </div>
 
               {msg.narrative && (
-                <div className="p-3.5 rounded-2xl bg-black/45 border border-white/10 text-sm text-stone-100 leading-relaxed">
-                  {msg.narrative}
+                <div className="p-3.5 rounded-2xl bg-black/45 border border-white/10 space-y-1">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-amber-300/90">
+                    📖 {msg.windsBox ? 'Efecto del Hechizo' : 'Narrativa'}
+                  </div>
+                  <div className="text-sm text-stone-100 leading-relaxed">{msg.narrative}</div>
+                </div>
+              )}
+
+              {/* Bloque SEPARADO de Vientos de la Magia */}
+              {msg.windsBox && (
+                <div
+                  className={`p-3.5 rounded-2xl border space-y-1.5 text-xs ${
+                    msg.windsBox.isCrit
+                      ? 'bg-amber-950/45 border-amber-400/70'
+                      : msg.windsBox.isFumble
+                        ? 'bg-rose-950/45 border-rose-500/70'
+                        : 'bg-indigo-950/45 border-indigo-400/60'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-indigo-200">
+                      🌬️ Vientos de la Magia · {msg.windsBox.saberLabel}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-black/50 text-amber-200 font-black text-[11px]">
+                      🎲 {msg.windsBox.diceFormula}
+                    </span>
+                  </div>
+                  <div className="text-xs text-stone-100 leading-relaxed">{msg.windsBox.text}</div>
+                </div>
+              )}
+
+              {/* Bloque SEPARADO de Vientos del Caos (SOLO cuando realmente se dispara) */}
+              {msg.chaosBox && (
+                <div className="p-3.5 rounded-2xl bg-rose-950/60 border-2 border-rose-500/80 space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-rose-300">
+                      🌀 ¡Vientos del Caos Activados!
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-black/50 text-rose-200 font-black text-[11px]">
+                      🎲 {msg.chaosBox.diceText}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-bold text-amber-200">Motivo: {msg.chaosBox.reason}</div>
+                  <div className="text-xs text-rose-100 leading-relaxed">{msg.chaosBox.text}</div>
                 </div>
               )}
 

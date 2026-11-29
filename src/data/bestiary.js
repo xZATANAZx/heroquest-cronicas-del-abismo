@@ -555,9 +555,12 @@ export function scaleMonster(
     ? 'No Muerto (0 PM): Inmune a hechizos mentales, sueño y miedo.'
     : `Resistencia a hechizos: tira ${monster.pm} dado(s) rojo(s) (1 por PM). Si sale al menos un 6, resiste el hechizo.`;
 
-  // XP rebalanceada para evitar subida explosiva de nivel (+25% en Modo Supervivencia)
-  const scaledXP = Math.round(
-    monster.xp * 0.72 * (1 + (lvl - 1) * 0.14) * (effectiveElite ? 1.3 : 1) * (isSurvivalMode ? 1.25 : 1)
+  // XP balanceada al ritmo de Retos de FetenQuest (aprox. 550-750 XP por misión completa de 14-18 monstruos)
+  const scaledXP = Math.max(
+    10,
+    Math.round(
+      monster.xp * 0.36 * (1 + (lvl - 1) * 0.1) * (effectiveElite ? 1.25 : 1) * (isSurvivalMode ? 1.2 : 1)
+    )
   );
 
   const activeAbilities = [...monster.abilities];

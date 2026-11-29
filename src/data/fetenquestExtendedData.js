@@ -129,9 +129,19 @@ export const FQ_WEAPON_PROPERTIES_GLOSSARY = [
     desc: 'Armas a distancia: si sacas 2 Escudos Negros en el ataque te quedas sin munición hasta usar un Carcaj o Pólvora (aunque repitas dados). Si dice "Recargar" (Pistola/Arcabuz/Pistola Ballesta), tras disparar gasta 1 acción normal sin enemigos adyacentes para recargar.',
   },
   {
-    tag: 'Armadura Metálica',
+    tag: 'Armadura Metálica (Hierro / Acero)',
     color: 'bg-slate-800 border-slate-500 text-slate-200',
-    desc: 'Yelmo, Cota de Malla y Armadura de Placas: aplican −1 a Vientos de la Magia por cada pieza metálica equipada al usar un Pergamino (si el héroe no es lanzador de hechizos).',
+    desc: 'Metales pesados (Hierro y Acero): Yelmos de metal, Cota de Malla, Armadura de Placas, Brazales de Hierro y Grebas. Cada pieza metálica equipada aplica −1 a Vientos de la Magia y anula pasivas como Ligero como una Pluma (Bardo). Prohibida para Mago, Druida y Matador.',
+  },
+  {
+    tag: 'No Metálica (Tela / Cuero)',
+    color: 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200',
+    desc: 'Tela reforzada y Cuero curtido: NO aplican penalizador a Vientos de la Magia ni al movimiento. Compatibles con lanzadores, Druida, Bardo, Cazador, Pícaro y Ladrón.',
+  },
+  {
+    tag: 'Aleación Rúnica / Mágica (Artefacto)',
+    color: 'bg-purple-950/70 border-purple-400/70 text-purple-200',
+    desc: 'Mithril élfico, aleaciones rúnicas y joyería encantada: otorgan defensas o bonos especiales SIN contar como armadura metálica para Vientos de la Magia ni penalizar movimiento.',
   },
 ];
 
@@ -170,13 +180,45 @@ export const FQ_ARMORY_CATALOG = [
   { id: 'arm_pistola', name: 'Pistola', cat: 'Distancia', dc: '3 DC', hands: '1 Mano', price: 1000, tags: ['Distancia', '1 Mano', 'Esc. Negro Daña', 'Recargar'], restrictions: 'No Mago, no Elfo, no Druida (y clases sin distancia).', traits: '3 DC a distancia a 1 mano: daña tanto con Calaveras como con Escudos Negros. Requiere 1 acción para recargar.' },
   { id: 'arm_arcabuz', name: 'Arcabuz', cat: 'Distancia', dc: '4 DC', hands: '2 Manos', price: 1200, tags: ['Distancia', 'Esc. Negro Daña', 'Recargar', '2 Manos'], restrictions: 'No Mago, no Elfo, no Druida (y clases sin distancia).', traits: '4 DC a distancia: daña con Calaveras y Escudos Negros (cada Esc. Negro también hace 1 daño defendible a adyacentes al objetivo). Requiere recargar y penaliza movimiento.' },
 
-  // Armaduras
-  { id: 'def_escudo', name: 'Escudo', cat: 'Armadura', dc: '+1 Def', hands: 'Mano Izq.', price: 250, tags: ['No 2 Manos'], restrictions: 'No Mago, no Matador, no Estrella Blood Bowl.', traits: '+1 Dado de Defensa. No puede usarse junto a armas a dos manos.' },
-  { id: 'def_yelmo', name: 'Yelmo', cat: 'Armadura', dc: '+1 Def', hands: 'Cabeza', price: 300, tags: ['Armadura Metálica'], restrictions: 'No Mago, no Sacerdote de Sigmar, no Matador, no Druida.', traits: '+1 Dado de Defensa. Cuenta como Armadura Metálica (−1 a pergaminos si no eres lanzador).' },
-  { id: 'def_cota', name: 'Cota de malla', cat: 'Armadura', dc: '+1 Def', hands: 'Torso', price: 1000, tags: ['Armadura Metálica'], restrictions: 'No Mago, no Cazador, no Druida, no Matador.', traits: '+1 Dado de Defensa. Cuenta como Armadura Metálica.' },
-  { id: 'def_cuero', name: 'Armadura de cuero', cat: 'Armadura', dc: '+1 Def', hands: 'Torso', price: 1100, tags: ['No Metálica'], restrictions: 'Todas las clases (incluye Mago, Druida, Bardo y Cazador).', traits: '+1 Dado de Defensa sin penalización de movimiento ni de magia.' },
-  { id: 'def_capa_magica', name: 'Capa mágica', cat: 'Armadura', dc: '+1 Def', hands: 'Capa', price: 1200, tags: ['Solo Mago', 'No Metálica'], restrictions: 'EXCLUSIVA: Solo Mago / Maga (sustituye a muñequeras).', traits: '+1 Dado de Defensa adicional acumulable con Armadura de cuero.' },
-  { id: 'def_placas', name: 'Armadura de placas', cat: 'Armadura', dc: '+2 Def', hands: 'Torso', price: 1700, tags: ['Armadura Metálica', 'Penaliza Mov'], restrictions: 'No Mago, no Pícaro, no Ladrón, no Explorador, no Cazador, no Druida.', traits: '+2 Dados de Defensa. Solo mueves 1D6 (o la mitad de tu movimiento) salvo si tienes la habilidad Vigor (Enano/Caballero/Herrero).' },
+  // ==================== ARMADURAS, PARTES Y JOYERÍA (METAL PESADO · CUERO/TELA · ALEACIONES RÚNICAS) ====================
+  // Escudos (Mano Izquierda)
+  { id: 'def_escudo', name: 'Escudo', cat: 'Armadura', dc: '+1 Def', hands: 'Mano Izq.', price: 250, rarity: 'comun', material: 'Madera / Refuerzo Ligero', tags: ['No 2 Manos', 'No Metálica'], restrictions: 'No Mago, no Matador, no Estrella Blood Bowl.', traits: '+1 Dado de Defensa. No puede usarse junto a armas a dos manos.' },
+  { id: 'def_escudo_acero', name: 'Escudo Pavés de Acero', cat: 'Armadura', dc: '+1 Def', hands: 'Mano Izq.', price: 650, rarity: 'poco_comun', material: 'Metal Pesado (Acero)', tags: ['No 2 Manos', 'Armadura Metálica', 'Antiproyectil'], restrictions: 'No Mago, no Druida, no Matador, no Pícaro, no Ladrón, no Estrella Blood Bowl.', traits: '+1 Dado de Defensa (+2 Def contra ataques a distancia). Cuenta como Armadura Metálica (−1 a Vientos de la Magia).' },
+
+  // Cabeza (Yelmos, Capuchas, Tiaras)
+  { id: 'def_yelmo', name: 'Yelmo de Hierro', cat: 'Armadura', dc: '+1 Def', hands: 'Cabeza', price: 300, rarity: 'comun', material: 'Metal Pesado (Hierro)', tags: ['Armadura Metálica'], restrictions: 'No Mago, no Sacerdote de Sigmar, no Matador, no Druida.', traits: '+1 Dado de Defensa. Armadura Metálica de hierro (−1 a Vientos de la Magia).' },
+  { id: 'def_capucha_cuero', name: 'Capucha de Cuero Curtido', cat: 'Armadura', dc: '+1 Def', hands: 'Cabeza', price: 420, rarity: 'poco_comun', material: 'No Metálica (Cuero)', tags: ['No Metálica'], restrictions: 'Todas las clases (No Matador).', traits: '+1 Dado de Defensa sin penalizar Vientos de la Magia ni Sigilo.' },
+  { id: 'def_sombrero_arcano', name: 'Diadema de Tela Rúnica', cat: 'Armadura', dc: '+1 PM', hands: 'Cabeza', price: 580, rarity: 'poco_comun', material: 'No Metálica (Tela)', tags: ['No Metálica', '+1 PM'], restrictions: 'Solo Mago, Brujo, Nigromante, Druida, Bardo, Hechicero del Caos, Elfo.', traits: '+1 Punto de Mente máximo. Tela ligera sin penalización a magia.' },
+  { id: 'def_yelmo_mithril', name: 'Yelmo de Mithril', cat: 'Armadura', dc: '+1 Def', hands: 'Cabeza', price: 1150, rarity: 'raro', material: 'Aleación Rúnica (Mithril)', tags: ['Aleación Rúnica', 'No Metálica'], restrictions: 'Todas las clases (No Matador).', traits: '+1 Dado de Defensa. Forjado en mithril: NO cuenta como armadura metálica ni penaliza Vientos de la Magia.' },
+
+  // Torso (Armaduras Corporales)
+  { id: 'def_cota', name: 'Cota de malla', cat: 'Armadura', dc: '+1 Def', hands: 'Torso', price: 1000, rarity: 'comun', material: 'Metal Pesado (Hierro/Acero)', tags: ['Armadura Metálica'], restrictions: 'No Mago, no Cazador, no Druida, no Matador.', traits: '+1 Dado de Defensa. Armadura Metálica (−1 a Vientos de la Magia).' },
+  { id: 'def_cuero', name: 'Armadura de cuero', cat: 'Armadura', dc: '+1 Def', hands: 'Torso', price: 1100, rarity: 'comun', material: 'No Metálica (Cuero)', tags: ['No Metálica'], restrictions: 'Todas las clases (incluye Mago, Druida, Bardo y Cazador; No Matador).', traits: '+1 Dado de Defensa sin penalización de movimiento ni de Vientos de la Magia.' },
+  { id: 'def_tunica_erudito', name: 'Túnica de Erudito Arcano', cat: 'Armadura', dc: '+1 Def', hands: 'Torso', price: 950, rarity: 'poco_comun', material: 'No Metálica (Tela)', tags: ['No Metálica', '+1 PM'], restrictions: 'Solo Mago, Brujo, Nigromante, Druida, Bardo, Hechicero del Caos.', traits: '+1 Dado de Defensa y +1 Punto de Mente máximo. Tela encantada sin penalizar magia.' },
+  { id: 'def_placas', name: 'Armadura de placas', cat: 'Armadura', dc: '+2 Def', hands: 'Torso', price: 1700, rarity: 'poco_comun', material: 'Metal Pesado (Acero)', tags: ['Armadura Metálica', 'Penaliza Mov'], restrictions: 'No Mago, no Pícaro, no Ladrón, no Explorador, no Cazador, no Druida, no Matador.', traits: '+2 Dados de Defensa. Armadura Metálica (−1 a Vientos de la Magia). Solo mueves 1D6 salvo si tienes Vigor (Enano/Caballero/Herrero).' },
+  { id: 'def_cota_mithril', name: 'Cota de Mithril Élfico', cat: 'Armadura', dc: '+2 Def', hands: 'Torso', price: 2400, rarity: 'epico', material: 'Aleación Rúnica (Mithril)', tags: ['Aleación Rúnica', 'No Metálica'], restrictions: 'Todas las clases (No Matador).', traits: '+2 Dados de Defensa SIN penalizar movimiento ni Vientos de la Magia. Reliquia ligera de aleación élfica.' },
+
+  // Capas (Espalda)
+  { id: 'def_capa_viajero', name: 'Capa de Viajero Reforzada', cat: 'Armadura', dc: '+1 Def', hands: 'Capa', price: 650, rarity: 'comun', material: 'No Metálica (Tela/Cuero)', tags: ['No Metálica'], restrictions: 'Todas las clases.', traits: '+1 Dado de Defensa contra ataques por la espalda o a distancia. No metálica.' },
+  { id: 'def_capa_magica', name: 'Capa mágica', cat: 'Armadura', dc: '+1 Def', hands: 'Capa', price: 1200, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Solo Mago', 'No Metálica'], restrictions: 'EXCLUSIVA: Solo Mago / Maga.', traits: '+1 Dado de Defensa adicional acumulable con Armadura de cuero o Túnica. No penaliza magia.' },
+  { id: 'def_capa_sombras', name: 'Capa de Sombras', cat: 'Armadura', dc: '+1 Def', hands: 'Capa', price: 1350, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['No Metálica', 'Sigilo'], restrictions: 'Todas las clases (ideal Pícaro, Ladrón, Explorador, Cazador, Elfo).', traits: '+1 Dado de Defensa y Ventaja en pruebas de Sigilo. No metálica.' },
+
+  // Brazales / Muñequeras
+  { id: 'def_munequeras_cuero', name: 'Muñequeras de Cuero', cat: 'Armadura', dc: '+1 Def', hands: 'Brazales', price: 480, rarity: 'comun', material: 'No Metálica (Cuero)', tags: ['No Metálica'], restrictions: 'Todas las clases (No Matador).', traits: '+1 Dado de Defensa cuerpo a cuerpo sin penalizar Vientos de la Magia.' },
+  { id: 'def_brazales_hierro', name: 'Brazales de Hierro', cat: 'Armadura', dc: '+1 Def', hands: 'Brazales', price: 450, rarity: 'comun', material: 'Metal Pesado (Hierro)', tags: ['Armadura Metálica'], restrictions: 'No Mago, no Druida, no Matador.', traits: '+1 Dado de Defensa. Cuenta como Armadura Metálica (−1 a Vientos de la Magia).' },
+  { id: 'def_brazales_runicos', name: 'Brazales Rúnicos de Defensa', cat: 'Armadura', dc: '+1 Def', hands: 'Brazales', price: 1250, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Aleación Rúnica', 'No Metálica'], restrictions: 'Todas las clases (incluye Mago y lanzadores).', traits: '+1 Dado de Defensa. Aleación rúnica: NO penaliza Vientos de la Magia.' },
+
+  // Botas / Grebas
+  { id: 'def_botas_cuero', name: 'Botas de Cuero Ágiles', cat: 'Armadura', dc: '+1 Mov', hands: 'Botas', price: 520, rarity: 'poco_comun', material: 'No Metálica (Cuero)', tags: ['No Metálica', '+1 Mov'], restrictions: 'Todas las clases.', traits: '+1 casilla fija a tu movimiento cada turno. Silenciosas y no metálicas.' },
+  { id: 'def_grebas_acero', name: 'Grebas de Acero', cat: 'Armadura', dc: '+1 Def', hands: 'Botas', price: 600, rarity: 'poco_comun', material: 'Metal Pesado (Acero)', tags: ['Armadura Metálica'], restrictions: 'No Mago, no Druida, no Matador, no Pícaro, no Ladrón.', traits: '+1 Dado de Defensa e inmune a abrojos. Cuenta como Armadura Metálica (−1 a Vientos de la Magia).' },
+
+  // Joyería: Anillos (Máx. 2 equipados) y Amuletos (Máx. 1 equipado)
+  { id: 'acc_anillo_proteccion', name: 'Anillo de Protección', cat: 'Accesorio', dc: '+1 Def', hands: 'Dedo', price: 900, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Anillo (Máx. 2)', 'No Metálica'], restrictions: 'Todas las clases.', traits: '+1 Dado de Defensa permanente. Máximo 2 anillos equipados a la vez.' },
+  { id: 'acc_anillo_mente', name: 'Anillo de Mente Clara', cat: 'Accesorio', dc: '+1 PM', hands: 'Dedo', price: 850, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Anillo (Máx. 2)', '+1 PM'], restrictions: 'Todas las clases.', traits: '+1 Punto de Mente máximo. Te protege contra el Estado de Shock. Máximo 2 anillos equipados.' },
+  { id: 'acc_anillo_fortaleza', name: 'Anillo de Fortaleza', cat: 'Accesorio', dc: '+1 PC', hands: 'Dedo', price: 950, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Anillo (Máx. 2)', '+1 PC'], restrictions: 'Todas las clases.', traits: '+1 Punto de Cuerpo máximo mientras esté equipado. Máximo 2 anillos equipados.' },
+  { id: 'acc_amuleto_saber', name: 'Amuleto del Saber Arcano', cat: 'Accesorio', dc: '+1 Vientos', hands: 'Cuello', price: 1100, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Amuleto (Máx. 1)', '+1 Vientos Magia'], restrictions: 'Todas las clases (ideal lanzadores).', traits: '+1 automático a todas tus tiradas de Vientos de la Magia (2D6). Máximo 1 amuleto equipado.' },
+  { id: 'acc_amuleto_guardian', name: 'Amuleto del Guardián', cat: 'Accesorio', dc: '+1 Def', hands: 'Cuello', price: 1200, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Amuleto (Máx. 1)', 'No Metálica'], restrictions: 'Todas las clases.', traits: '+1 Dado de Defensa y +1 dado rojo para resistir hechizos enemigos. Máximo 1 amuleto equipado.' },
+  { id: 'acc_amuleto_vitalidad', name: 'Amuleto de Vitalidad', cat: 'Accesorio', dc: '+1 PC', hands: 'Cuello', price: 1050, rarity: 'raro', material: 'Aleación Rúnica / Mágica', tags: ['Amuleto (Máx. 1)', '+1 PC'], restrictions: 'Todas las clases.', traits: '+1 Punto de Cuerpo máximo. Máximo 1 amuleto equipado.' },
 
   // Equipo de Apoyo
   { id: 'sup_flechas', name: 'Carcaj de flechas', cat: 'Apoyo', dc: '1 uso', hands: 'Mochila', price: 100, tags: ['Munición'], restrictions: 'Todas las clases.', traits: 'Recarga la munición de arco corto, arco, arco compuesto o ballesta tras sacar 2 Escudos Negros.' },
