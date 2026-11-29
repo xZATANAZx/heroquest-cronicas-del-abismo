@@ -1279,7 +1279,7 @@ export default function TacticalBoard({
         icon: v7EventModal.icon || '✨',
         title: v7EventModal.title,
         badge: v7EventModal.badge || v7EventModal.sourceLabel || 'Mazmorra',
-        narrative: base.narrative || v7EventModal.narrative || '',
+        narrative: cleanNarrativeText(base.narrative || v7EventModal.narrative || ''),
         goldDelta: base.goldDelta || 0,
         pcDelta: base.pcDelta || 0,
         pmDelta: base.pmDelta || 0,
@@ -1290,6 +1290,40 @@ export default function TacticalBoard({
         statusAdded: base.statusAdded || null,
       });
     }
+
+    // 5. Si el resultado (o el fallo / invocación directa) invoca un monstruo, puerta o NPC en el tablero,
+    // activar AUTOMÁTICAMENTE el modo colocación después de aplicar penalizaciones/recompensas!
+    const hasInteractiveFlow =
+      Boolean(v7EventModal.d20Check && v7EventModal.successOutcome) ||
+      Boolean(v7EventModal.combatCheck && v7EventModal.successOutcome) ||
+      Boolean(v7EventModal.puzzle) ||
+      Boolean(v7EventModal.choices?.length);
+    const spawnToPlace =
+      base.boardSpawn ||
+      (isFail && v7EventModal.boardSpawn ? v7EventModal.boardSpawn : null) ||
+      (!hasInteractiveFlow && !v7EventModal.lairSetup && v7EventModal.boardSpawn ? v7EventModal.boardSpawn : null);
+
+    if (spawnToPlace) {
+      const attachedQuestData =
+        spawnToPlace.kind === 'monster'
+          ? undefined
+          : {
+              icon: v7EventModal.icon || '📍',
+              title: v7EventModal.title,
+              sourceLabel: `📍 Encuentro en Tablero · ${spawnToPlace.label}`,
+              narrative: cleanNarrativeText(
+                v7EventModal.arrivalNarrative || base.narrative || v7EventModal.narrative
+              ),
+              goldDelta: base.goldDelta,
+              fameDelta: base.fameDelta,
+              items: base.items,
+            };
+      setPendingBoardPlacement({ ...spawnToPlace, questData: attachedQuestData });
+      showToast?.(`📍 Haz clic en el tablero para colocar: ${spawnToPlace.label}`);
+    } else if (!hasHeroPayload(base) && !base.nextBonus && !base.spawnMapObjective && base.narrative) {
+      showToast?.(`${v7EventModal.icon || '✨'} ${cleanNarrativeText(base.narrative)}`);
+    }
+
     setV7EventModal(null);
   };
 
@@ -5193,6 +5227,7 @@ export default function TacticalBoard({
           if (o.statusAdded) parts.push(`⚡ ${o.statusAdded.label}`);
           if (o.nextBonus) parts.push(`✨ ${o.nextBonus.label}`);
           if (o.spawnMapObjective) parts.push(`📍 Marca objetivo en el mapa`);
+          if (o.boardSpawn) parts.push(`${o.boardSpawn.kind === 'monster' ? '👹 Invoca' : '🚪 Coloca'}: ${o.boardSpawn.label}`);
           return parts.join(' · ');
         };
         const hasD20 = !!v7EventModal.d20Check && !!v7EventModal.successOutcome;
@@ -5497,7 +5532,9 @@ export default function TacticalBoard({
                       onClick={() => dispatchV7Outcome(v7EventModal.successOutcome, false)}
                       className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm cursor-pointer shadow"
                     >
-                      ✅ ¡Lo Lograron!
+                      {v7EventModal.successOutcome?.boardSpawn
+                        ? `✅ ¡Lo Lograron! (+ Colocar ${v7EventModal.successOutcome.boardSpawn.label})`
+                        : '✅ ¡Lo Lograron!'}
                     </button>
                     {v7EventModal.failOutcome && (
                       <button
@@ -5505,7 +5542,9 @@ export default function TacticalBoard({
                         onClick={() => dispatchV7Outcome(v7EventModal.failOutcome, true)}
                         className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-black text-sm cursor-pointer shadow"
                       >
-                        ❌ Fallaron
+                        {v7EventModal.failOutcome.boardSpawn || v7EventModal.boardSpawn
+                          ? `❌ Fallaron (+ Invocar ${(v7EventModal.failOutcome.boardSpawn || v7EventModal.boardSpawn).label})`
+                          : '❌ Fallaron'}
                       </button>
                     )}
                   </div>
@@ -5538,7 +5577,11 @@ export default function TacticalBoard({
                     onClick={() => dispatchV7Outcome(v7EventModal, v7EventModal.kind === 'negative')}
                     className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm cursor-pointer shadow"
                   >
-                    {anyPayload || v7EventModal.spawnMapObjective || v7EventModal.nextBonus ? '✓ Aplicar' : '✓ Cerrar'}
+                    {v7EventModal.boardSpawn && !v7EventModal.lairSetup
+                      ? `${v7EventModal.boardSpawn.kind === 'monster' ? '👹' : '📍'} ${anyPayload ? 'Aplicar y Colocar' : 'Colocar en Tablero'}: ${v7EventModal.boardSpawn.label}`
+                      : anyPayload || v7EventModal.spawnMapObjective || v7EventModal.nextBonus
+                        ? '✓ Aplicar'
+                        : '✓ Cerrar'}
                   </button>
                 )}
 
@@ -5555,59 +5598,17 @@ export default function TacticalBoard({
                   </button>
                 )}
 
-                {!v7EventModal.isBoardTokenInfo && !v7EventModal.isBoardPlacedMission && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {v7EventModal.boardSpawn && !v7EventModal.lairSetup && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const spawn = v7EventModal.boardSpawn;
-                          const attachedQuestData =
-                            spawn.kind === 'monster'
-                              ? undefined
-                              : {
-                                  icon: v7EventModal.icon || '📍',
-                                  title: v7EventModal.title,
-                                  sourceLabel: `📍 Encuentro en Tablero · ${spawn.label}`,
-                                  narrative:
-                                    v7EventModal.arrivalNarrative ||
-                                    `Al llegar los aventureros a "${spawn.label}": ${v7EventModal.narrative}`,
-                                  d20Check: v7EventModal.d20Check,
-                                  successOutcome: v7EventModal.successOutcome,
-                                  failOutcome: v7EventModal.failOutcome,
-                                  goldDelta: v7EventModal.goldDelta,
-                                  pcDelta: v7EventModal.pcDelta,
-                                  pmDelta: v7EventModal.pmDelta,
-                                  fameDelta: v7EventModal.fameDelta,
-                                  items: v7EventModal.items,
-                                  materials: v7EventModal.materials,
-                                };
-                          setPendingBoardPlacement({
-                            ...spawn,
-                            questData: attachedQuestData,
-                          });
-                          setV7EventModal(null);
-                        }}
-                        className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer"
-                      >
-                        📍 Colocar en Tablero ({v7EventModal.boardSpawn.label})
-                      </button>
-                    )}
-                    {v7EventModal.category && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (v7EventModal.category === 'treasure') drawV7Treasure();
-                          else openV7RandomFrom(v7EventModal.category, v7EventModal.sourceLabel, v7EventModal.modalKind);
-                        }}
-                        className={`w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200 font-bold text-xs cursor-pointer ${
-                          !v7EventModal.boardSpawn || v7EventModal.lairSetup ? 'sm:col-span-2' : ''
-                        }`}
-                      >
-                        🎲 Sacar Otra Carta
-                      </button>
-                    )}
-                  </div>
+                {!v7EventModal.isBoardTokenInfo && !v7EventModal.isBoardPlacedMission && v7EventModal.category && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (v7EventModal.category === 'treasure') drawV7Treasure();
+                      else openV7RandomFrom(v7EventModal.category, v7EventModal.sourceLabel, v7EventModal.modalKind);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200 font-bold text-xs cursor-pointer"
+                  >
+                    🎲 Sacar Otra Carta
+                  </button>
                 )}
               </div>
             </div>

@@ -811,14 +811,15 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
     choices: [
       {
         label: '🏃 Correr todos a cubierto sin mirar atrás',
-        effectTag: 'Sin daño, pero el ruido atrae 1 Orco en el pasillo',
+        effectTag: 'Sin daño · Invoca 1 Orco atraído por el estruendo',
         outcome: {
-          narrative: 'Lográis poneros a salvo bajo los arcos de piedra, pero el estruendo resuena por toda la fortaleza.',
+          narrative: 'Lográis poneros a salvo bajo los arcos de piedra, pero el estruendo atrae a un Orco en el pasillo.',
+          boardSpawn: { kind: 'monster', type: 'orc', monsterId: 'orco', label: 'Orco Atraído por el Derrumbe' },
         },
       },
       {
         label: '🛡️ Proteger el botín y aguantar el temblor firmes',
-        effectTag: '−1 PC al héroe elegido, pero hallan +50 MO entre los escombros',
+        effectTag: '−1 PC al héroe elegido · +50 MO entre los escombros',
         outcome: {
           pcDelta: -1,
           goldDelta: 50,
@@ -833,19 +834,20 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
     title: '¡Cazador de Recompensas Rival!',
     narrative:
       'Una silueta encapuchada aparece en el umbral aplaudiendo con ironía: "Gracias por limpiar el camino, amigos. Me llevaré el premio de esta misión."',
-    mechanicNote: 'El grupo puede negociar un trato o colocar al Asesino Rival en el tablero para enfrentarlo.',
+    mechanicNote: 'El grupo puede enfrentarlo en combate (se colocará automáticamente en el tablero) o sobornarlo por información.',
     choices: [
       {
         label: '⚔️ Desenfundar armas — ¡Que lo intente!',
-        effectTag: 'Se enfrenta en combate (+1 Fama al vencerlo)',
+        effectTag: '+1 Fama · Invoca al Cazador Rival en el tablero',
         outcome: {
           fameDelta: 1,
-          narrative: 'El rival sonríe bajo la capucha y salta al combate. ¡Colócalo en el tablero!',
+          narrative: 'El rival sonríe bajo la capucha y salta al combate.',
+          boardSpawn: { kind: 'monster', type: 'assassin', monsterId: 'asesino_luna', label: 'JEFE RIVAL: Cazador de Recompensas', isBoss: true },
         },
       },
       {
         label: '🪙 Sobornarlo con 40 MO para que se marche y dé información',
-        effectTag: '−40 MO · Próximo mueble/tesoro da +1 Material Raro',
+        effectTag: '−40 MO · Próximo mueble/tesoro da +2 Polvo Rúnico',
         outcome: {
           goldDelta: -40,
           nextBonus: { target: 'furniture', materialId: 'polvo_runico', materialQty: 2, label: '+2 Polvo Rúnico en el próximo mueble' },
@@ -853,7 +855,6 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
         },
       },
     ],
-    boardSpawn: { kind: 'monster', type: 'assassin', monsterId: 'asesino_luna', label: 'JEFE RIVAL: Cazador de Recompensas', isBoss: true },
   },
   {
     id: 'tw76_blood_moon',
@@ -1468,14 +1469,14 @@ export const ABISMO_EXTRA_HALLWAYS_V76 = [
       },
       {
         label: '⚔️ ¡Cargar por sorpresa!',
-        effectTag: 'Coloca al Orco en el pasillo (atacan primero con Ventaja)',
+        effectTag: '+1 Fama · Invoca al Patrullero Orco en el tablero',
         outcome: {
           fameDelta: 1,
           narrative: '¡El factor sorpresa es vuestro! Coloca al Orco en el corredor.',
+          boardSpawn: { kind: 'monster', type: 'orc', monsterId: 'orco', label: 'Patrullero Orco' },
         },
       },
     ],
-    boardSpawn: { kind: 'monster', type: 'orc', monsterId: 'orco', label: 'Patrullero Orco' },
   },
   {
     id: 'hw76_cold_draft',

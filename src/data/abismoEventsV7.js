@@ -294,10 +294,13 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
   {
     id: 'ev7_chest_mimic', type: 'Evento', icon: '📦', title: 'Cofre Sospechoso en la Esquina',
     d20Check: { skill: 'Percepción', pillar: 'MEN', cd: 14 },
-    narrative: 'Un cofre reluciente parece respirar suavemente. Tira Percepción antes de meter la mano.',
+    narrative: 'Un cofre reluciente parece respirar suavemente en la penumbra.',
     successOutcome: { goldDelta: 65, narrative: 'Detectas la trampa viva y sacas 65 MO del doble fondo sin despertarlo.' },
-    failOutcome: { pcDelta: -2, narrative: '¡Era un Mímico! Te muerde el brazo (−2 PC) y entra en combate en el tablero.' },
-    boardSpawn: { kind: 'monster', type: 'mimic', monsterId: 'mimico', label: 'Mímico Voraz' },
+    failOutcome: {
+      pcDelta: -2,
+      narrative: '¡Era un Mímico! Te muerde el brazo y salta al combate en el tablero.',
+      boardSpawn: { kind: 'monster', type: 'mimic', monsterId: 'mimico', label: 'Mímico Voraz' },
+    },
   },
   {
     id: 'ev7_codex', type: 'Evento', icon: '📚', title: 'Códice Encadenado',
@@ -507,20 +510,24 @@ export const ABISMO_CLUE_EVENTS_V7 = [
   {
     id: 'cl_map', icon: '🗺️', title: 'Pista: Plano de Contrabandistas',
     d20Check: { skill: 'Percepción', pillar: 'MEN', cd: 12 },
-    narrative: 'Un plano doblado entre piedras señala un escondite de monedas y un paso oculto cercano. Haz una prueba de Percepción (CD 12).',
-    successOutcome: { goldDelta: 30, narrative: 'Encuentras el escondite (+30 MO) y el DM puede colocar la Puerta Secreta del plano.' },
-    failOutcome: { goldDelta: 10, narrative: 'El plano está rasgado; solo encuentras 10 MO sueltas.' },
-    boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Paso Oculto del Plano' },
+    narrative: 'Un plano doblado entre piedras señala un escondite de monedas y un paso oculto cercano.',
+    successOutcome: {
+      goldDelta: 30,
+      narrative: 'Encuentras el escondite con monedas y descubres exactamente dónde está el paso oculto.',
+      boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Paso Oculto del Plano' },
+    },
+    failOutcome: { goldDelta: 10, narrative: 'El plano está rasgado; solo encuentras algunas monedas sueltas.' },
   },
 ];
 
 // ============================================================================
-// GIROS ÉPICOS (CON PRUEBAS CLARAS O EFECTOS DIRECTOS SIN BOTONES FALSOS)
+// GIROS ÉPICOS (CON PRUEBAS CLARAS, NARRATIVA PURA E INVOCACIÓN INTEGRADA)
 // ============================================================================
 export const ABISMO_EPIC_TWISTS_V7 = [
   {
     id: 'tw_blessing', icon: '🌟', title: '¡Intervención de Sigmar!',
-    narrative: 'Cuando todo parece perdido, un rayo dorado rompe la oscuridad de la mazmorra restaurando fuerzas a todo el grupo (+2 PC y +1 PM a todos los héroes).',
+    narrative: 'Cuando todo parece perdido, un rayo dorado rompe la oscuridad de la mazmorra envolviendo a todo el grupo en una luz cálida y renovadora.',
+    mechanicNote: 'Todos los héroes recuperan +2 PC, +1 PM y ganan +1 Fama.',
     defaultAllHeroes: true,
     pcDelta: 2,
     pmDelta: 1,
@@ -529,23 +536,32 @@ export const ABISMO_EPIC_TWISTS_V7 = [
   {
     id: 'tw_portal', icon: '🌀', title: '¡Brecha del Caos Abierta!',
     d20Check: { skill: 'Arcano / Voluntad', pillar: 'MEN', cd: 15 },
-    narrative: 'Un portal púrpura se rasga en la sala: el DM coloca un Guerrero del Terror en el tablero. Si un héroe supera Arcano (MEN CD 15), cierra la brecha y recibe la recompensa.',
-    successOutcome: { goldDelta: 90, fameDelta: 2, narrative: '¡Sellas la brecha disforme! Ganas +90 MO y +2 Fama.' },
-    failOutcome: { pmDelta: -1, narrative: 'La brecha escupe energía oscura (−1 PM) mientras el enemigo avanza.' },
-    boardSpawn: { kind: 'monster', type: 'dread_warrior', label: 'Guerrero del Terror (Brecha)' },
+    narrative: 'Un portal púrpura se rasga en medio de la cámara con un estruendo helado. Una silueta acorazada comienza a cruzar desde el abismo mientras la energía disforme azota vuestros rostros.',
+    mechanicNote: 'Si superan la prueba, sellan la brecha antes de que cruce el enemigo. Si fallan, sufren −1 PM e invocan al Guerrero del Terror en el tablero.',
+    successOutcome: { goldDelta: 90, fameDelta: 2, narrative: '¡Sellas la brecha disforme antes de que cruce el enemigo!' },
+    failOutcome: {
+      pmDelta: -1,
+      narrative: 'La brecha escupe energía oscura mientras el Guerrero del Terror cruza al tablero.',
+      boardSpawn: { kind: 'monster', type: 'dread_warrior', monsterId: 'guerrero_terror', label: 'Guerrero del Terror (Brecha)' },
+    },
   },
   {
     id: 'tw_rival', icon: '⚔️', title: '¡Cazador Rival en la Mazmorra!',
     d20Check: { skill: 'Persuasión / Intimidación', pillar: 'SUE', cd: 14 },
-    narrative: 'Un mercenario rival intenta adelantarse al tesoro. Pueden intimidarlo o negociar (SUE CD 14) para que entregue su botín, o enfrentarlo en el tablero.',
-    successOutcome: { goldDelta: 75, fameDelta: 1, narrative: 'El rival se retira dejando su bolsa (+75 MO y +1 Fama).' },
-    failOutcome: { goldDelta: -20, narrative: 'El rival se escabulle robando 20 MO o entra en combate.' },
-    boardSpawn: { kind: 'monster', type: 'assassin', label: 'Cazador Rival' },
+    narrative: 'Un mercenario rival surge de las sombras intentando adelantarse al tesoro. Os apunta con su acero esperando a ver si cedéis o lográis imponer vuestra autoridad.',
+    mechanicNote: 'Si superan la prueba, el rival se retira dejando su botín. Si fallan, roba 20 MO y entra en combate en el tablero.',
+    successOutcome: { goldDelta: 75, fameDelta: 1, narrative: 'El rival retrocede intimidado dejando caer su bolsa de monedas.' },
+    failOutcome: {
+      goldDelta: -20,
+      narrative: 'El cazador rival arrebata monedas en el caos y salta al combate.',
+      boardSpawn: { kind: 'monster', type: 'assassin', monsterId: 'asesino_luna', label: 'Cazador Rival' },
+    },
   },
   {
     id: 'tw_alarm', icon: '🔔', title: '¡Cuerno de Alarma de la Mazmorra!',
-    narrative: 'Un cuerno resuena por todos los corredores alertando a los defensores. El DM coloca un refuerzo de Monstruo Errante donde desee en una sala o pasillo revelado.',
-    boardSpawn: { kind: 'monster', type: 'orc', label: 'Refuerzo de Alarma' },
+    narrative: 'Un cuerno grave resuena por todos los corredores alertando a los defensores. Botas pesadas se aproximan a toda prisa desde la penumbra.',
+    mechanicNote: 'Coloca un Orco Guerrero de refuerzo en una sala o pasillo revelado.',
+    boardSpawn: { kind: 'monster', type: 'orc', monsterId: 'orco', label: 'Refuerzo de Alarma' },
   },
 ];
 
