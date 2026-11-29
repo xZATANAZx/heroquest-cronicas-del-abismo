@@ -79,12 +79,13 @@ import {
 function enrichGearItem(raw) {
   const name = raw.name || 'Objeto';
   const low = name.toLowerCase().trim();
+  const cleanLow = low.replace(/\s*\([^)]*\)/g, '').trim();
 
-  // 1. Buscar coincidencia exacta en la Armería de FetenQuest 4.1
+  // 1. Buscar coincidencia exacta en la Armería de FetenQuest 4.1 (ignora sufijos entre paréntesis)
   const fqMatch = FQ_ARMORY_CATALOG.find((it) => {
     const itLow = it.name.toLowerCase();
-    const firstPart = itLow.split('/')[0].trim();
-    return itLow === low || firstPart === low;
+    const parts = itLow.split('/').map((p) => p.trim());
+    return itLow === cleanLow || parts.includes(cleanLow);
   });
 
   const hasRealEffect =
@@ -94,33 +95,45 @@ function enrichGearItem(raw) {
     (raw.traits && raw.traits !== 'Equipo inicial de clase');
 
   if (fqMatch) {
+    const type =
+      raw.type ||
+      (fqMatch.cat === 'Armadura' ? 'Armadura' : fqMatch.cat === 'Apoyo' ? 'Herramienta' : 'Arma');
+    const dice = raw.dice || fqMatch.dc;
     const hands = raw.hands || fqMatch.hands;
     const tags = (raw.properties?.length ? raw.properties : fqMatch.tags) || [];
-    const usableBy = raw.usableBy || fqMatch.restrictions;
-    const baseEffect = hasRealEffect ? (raw.effect || raw.upgrade || raw.special || raw.traits) : fqMatch.traits;
-    const fullEffect = `${hands ? `[${hands}] ` : ''}${tags.length ? tags.map((t) => `[${t}]`).join(' ') + ' — ' : ''}${baseEffect}${usableBy ? ` · Quién puede usarla: ${usableBy}` : ''}`;
+    const restriction = raw.restriction || raw.usableBy || fqMatch.restrictions;
+    const isCustomMagic = raw.rarity && raw.rarity !== 'comun' && hasRealEffect;
+    const rawCustomText = raw.effect || raw.upgrade || raw.special || raw.traits || '';
+    const effectText = isCustomMagic
+      ? `${rawCustomText}${rawCustomText.toLowerCase().includes(fqMatch.traits.slice(0, 20).toLowerCase()) ? '' : ` · Regla base: ${fqMatch.traits}`}`
+      : fqMatch.traits;
+    const atkDiceMatch =
+      type === 'Arma' || type === 'Artefacto' ? String(dice || name).match(/(\d+)\s*dc/i) : null;
+    const defDiceMatch =
+      type === 'Armadura' ? String(dice || name).match(/\+(\d+)\s*def/i) : null;
+
     return {
       ...raw,
-      type: raw.type || (fqMatch.cat === 'Armadura' ? 'Armadura' : fqMatch.cat === 'Apoyo' ? 'Herramienta' : 'Arma'),
-      dice: raw.dice || fqMatch.dc,
+      type,
+      dice,
       hands,
       properties: tags,
-      usableBy,
-      effect: fullEffect,
-      isConsumable: fqMatch.dc === '1 uso',
+      restriction,
+      usableBy: restriction,
+      effect: effectText,
+      effectText,
+      isConsumable: fqMatch.dc === '1 uso' || type === 'Poción' || type === 'Pergamino' || type === 'Consumible',
+      atkDiceVal: atkDiceMatch ? Number(atkDiceMatch[1]) : 0,
+      defDiceVal: defDiceMatch ? Number(defDiceMatch[1]) : 0,
     };
   }
 
   let type = raw.type;
   let dice = raw.dice || '';
   let effect = hasRealEffect ? (raw.effect || raw.upgrade || raw.special || raw.traits) : '';
-  if (raw.hands || raw.properties?.length || raw.usableBy) {
-    const prefix = [
-      raw.hands ? `[${raw.hands}]` : '',
-      ...(raw.properties || []).map((t) => `[${t}]`),
-    ].filter(Boolean).join(' ');
-    effect = `${prefix ? prefix + ' — ' : ''}${effect}${raw.usableBy ? ` · Quién puede usarla: ${raw.usableBy}` : ''}`;
-  }
+  const hands = raw.hands || '';
+  const properties = raw.properties || [];
+  const restriction = raw.restriction || raw.usableBy || '';
   let isConsumable = false;
 
   // Extraer dados entre paréntesis del nombre si no vienen en dice (ej: "Espada Ancha (3 DC)")
@@ -256,6 +269,11 @@ function enrichGearItem(raw) {
     ...raw,
     type,
     dice,
+    hands,
+    properties,
+    restriction,
+    usableBy: restriction,
+    effect,
     effectText: effect,
     isConsumable: isConsumable || type === 'Poción' || type === 'Pergamino' || type === 'Consumible',
     atkDiceVal: atkDiceMatch ? Number(atkDiceMatch[1]) : 0,
@@ -1976,15 +1994,44 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     <h4 className="font-display font-bold text-sm text-stone-100 mt-1.5">
                       {it.name}
                     </h4>
-                    {it.restriction && (
-                      <div className="text-[10px] text-stone-400">Restricción: {it.restriction}</div>
+                    {(it.hands || (it.properties && it.properties.length > 0)) && (
+                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                        {it.hands && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-800/90 border border-stone-600/60 text-stone-200">
+                            ✋ {it.hands}
+                          </span>
+                        )}
+                        {(it.properties || []).map((prop, pIdx) => {
+                          const pLow = String(prop).toLowerCase();
+                          const pillCls = pLow.includes('contundente')
+                            ? 'bg-amber-950/80 border-amber-500/70 text-amber-200'
+                            : pLow.includes('diagonal') || pLow.includes('alcance')
+                              ? 'bg-sky-950/80 border-sky-500/70 text-sky-200'
+                              : pLow.includes('metálica') || pLow.includes('2 manos')
+                                ? 'bg-rose-950/80 border-rose-500/70 text-rose-200'
+                                : 'bg-indigo-950/80 border-indigo-500/70 text-indigo-200';
+                          return (
+                            <span
+                              key={`${it.id}-prop-${pIdx}`}
+                              className={`text-[10px] font-black px-2 py-0.5 rounded border ${pillCls}`}
+                            >
+                              {prop}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {(it.restriction || it.usableBy) && (
+                      <div className="text-[11px] text-amber-200/85 mt-1">
+                        👤 <strong>Quién puede usarla:</strong> {it.restriction || it.usableBy}
+                      </div>
                     )}
                   </div>
                 </div>
 
-                {it.effectText && (
-                  <div className="text-xs text-emerald-100 bg-emerald-950/35 p-2.5 rounded-xl border border-emerald-800/40 leading-snug">
-                    <strong>✨ Qué hace:</strong> {it.effectText}
+                {(it.effectText || it.effect || it.traits || it.notes) && (
+                  <div className="text-xs text-emerald-100 bg-emerald-950/35 p-2.5 rounded-xl border border-emerald-800/40 leading-relaxed">
+                    <strong>✨ Reglas y efecto:</strong> {it.effectText || it.effect || it.traits || it.notes}
                   </div>
                 )}
 
