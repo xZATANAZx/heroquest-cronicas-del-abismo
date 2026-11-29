@@ -281,19 +281,258 @@ function enrichGearItem(raw) {
   };
 }
 
-// Verifica si una clase puede equipar un objeto según sus restricciones
-function checkCanEquip(item, heroClassId) {
-  const txt = `${item.traits || ''} ${item.restriction || ''}`.toLowerCase();
-  if (!txt) return { ok: true, reason: 'Compatible con tu clase' };
-  if (txt.includes('no mago') && ['mago', 'brujo'].includes(heroClassId)) {
-    return { ok: false, reason: 'Restringido: No usable por Mago/Brujo' };
+// Clasifica cada objeto equipable en su ranura real de equipo (Paperdoll RPG / FetenQuest 4.1)
+function getEquipSlotInfo(item) {
+  const nameLow = `${item.name || ''}`.toLowerCase();
+  const typeLow = `${item.type || ''}`.toLowerCase();
+  const handsLow = `${item.hands || ''}`.toLowerCase();
+  const propsLow = (item.properties || []).join(' ').toLowerCase();
+  const allTxt = `${nameLow} ${typeLow} ${handsLow} ${propsLow}`;
+
+  // 1. Anillos (máx. 2)
+  if (nameLow.includes('anillo') || nameLow.includes('sortija') || handsLow.includes('dedo') || typeLow.includes('anillo')) {
+    return { slot: 'ring', label: 'Anillo (máx. 2)', icon: '💍', max: 2 };
   }
-  if (txt.includes('solo mago') && !['mago', 'brujo', 'bardo', 'exorcista'].includes(heroClassId)) {
-    return { ok: false, reason: 'Solo lanzadores de hechizos' };
+  // 2. Amuletos / Colgantes (máx. 1)
+  if (
+    nameLow.includes('amuleto') ||
+    nameLow.includes('colgante') ||
+    nameLow.includes('medallón') ||
+    nameLow.includes('medallon') ||
+    nameLow.includes('collar') ||
+    nameLow.includes('talismán') ||
+    nameLow.includes('talisman') ||
+    handsLow.includes('cuello') ||
+    typeLow.includes('amuleto')
+  ) {
+    return { slot: 'amulet', label: 'Amuleto (máx. 1)', icon: '📿', max: 1 };
   }
-  if (txt.includes('solo pícaro') && heroClassId !== 'picaro') {
-    return { ok: false, reason: 'Solo Pícaro de las Sombras' };
+  // 3. Escudo / Mano Secundaria (no compatible con armas a 2 manos)
+  if (nameLow.includes('escudo') || handsLow.includes('mano izq')) {
+    return { slot: 'shield', label: 'Escudo (Mano Izq.)', icon: '🛡️', max: 1 };
   }
+  // 4. Cabeza / Yelmo
+  if (
+    nameLow.includes('yelmo') ||
+    nameLow.includes('casco') ||
+    nameLow.includes('corona') ||
+    nameLow.includes('diadema') ||
+    nameLow.includes('capucha') ||
+    handsLow.includes('cabeza')
+  ) {
+    return { slot: 'head', label: 'Cabeza / Yelmo', icon: '🪖', max: 1 };
+  }
+  // 5. Capa / Espalda
+  if (nameLow.includes('capa') || nameLow.includes('manto') || handsLow.includes('capa') || handsLow.includes('espalda')) {
+    return { slot: 'cloak', label: 'Capa / Espalda', icon: '🧥', max: 1 };
+  }
+  // 6. Brazales / Guantes / Muñequeras
+  if (nameLow.includes('brazal') || nameLow.includes('guante') || nameLow.includes('muñequera') || nameLow.includes('munequera')) {
+    return { slot: 'hands_armor', label: 'Brazales / Guantes', icon: '🧤', max: 1 };
+  }
+  // 7. Botas / Grebas
+  if (nameLow.includes('bota') || nameLow.includes('greba')) {
+    return { slot: 'boots', label: 'Botas', icon: '🥾', max: 1 };
+  }
+  // 8. Torso / Armadura Corporal (Cota, Placas, Cuero, Túnica, Coraza)
+  if (
+    typeLow.includes('armadura') ||
+    nameLow.includes('cota') ||
+    nameLow.includes('placas') ||
+    nameLow.includes('cuero') ||
+    nameLow.includes('armadura') ||
+    nameLow.includes('coraza') ||
+    nameLow.includes('túnica') ||
+    nameLow.includes('tunica') ||
+    handsLow.includes('torso')
+  ) {
+    return { slot: 'torso', label: 'Armadura (Torso)', icon: '🦺', max: 1 };
+  }
+  // 9. Armas (1 Mano vs 2 Manos)
+  if (typeLow.includes('arma') || typeLow.includes('artefacto') || item.atkDiceVal > 0 || item.attack > 0) {
+    const isTwoHanded =
+      handsLow.includes('2 mano') ||
+      handsLow.includes('dos mano') ||
+      propsLow.includes('2 manos') ||
+      propsLow.includes('dos manos') ||
+      nameLow.includes('mandoble') ||
+      nameLow.includes('hacha de batalla') ||
+      nameLow.includes('gran martillo') ||
+      nameLow.includes('alabarda') ||
+      nameLow.includes('lanza') ||
+      nameLow.includes('bastón') ||
+      nameLow.includes('baston') ||
+      nameLow.includes('báculo') ||
+      nameLow.includes('baculo') ||
+      nameLow.includes('guadaña') ||
+      nameLow.includes('guadana') ||
+      nameLow.includes('arcabuz') ||
+      (nameLow.includes('arco') && !nameLow.includes('pistola')) ||
+      (nameLow.includes('ballesta') && !nameLow.includes('pistola'));
+    return isTwoHanded
+      ? { slot: 'weapon_2h', label: 'Arma a 2 Manos', icon: '⚔️', max: 1 }
+      : { slot: 'weapon_1h', label: 'Arma a 1 Mano', icon: '🗡️', max: 1 };
+  }
+  // 10. Cintura / Bandolera / Herramientas
+  if (nameLow.includes('bandolera') || handsLow.includes('cintura')) {
+    return { slot: 'belt', label: 'Bandolera / Cintura', icon: '🎒', max: 1 };
+  }
+  return { slot: 'misc', label: 'Equipo / Utilidad', icon: '🧰', max: 99 };
+}
+
+// Encuentra qué objetos equipados entran en conflicto al intentar equipar `targetItem`
+function findEquipConflicts(targetItem, enrichedInventory) {
+  const targetSlot = getEquipSlotInfo(targetItem);
+  const currentlyEquipped = enrichedInventory.filter((it) => it.equipped && it.id !== targetItem.id && !it.isConsumable);
+
+  if (targetSlot.slot === 'weapon_2h') {
+    // Un arma a 2 manos reemplaza cualquier arma equipada Y también el escudo
+    const conflicts = currentlyEquipped.filter((it) => {
+      const s = getEquipSlotInfo(it).slot;
+      return s === 'weapon_1h' || s === 'weapon_2h' || s === 'shield';
+    });
+    return { targetSlot, conflicts, pickOneToReplace: false };
+  }
+
+  if (targetSlot.slot === 'weapon_1h') {
+    // Un arma a 1 mano reemplaza cualquier arma equipada (1M o 2M), pero conserva el escudo
+    const conflicts = currentlyEquipped.filter((it) => {
+      const s = getEquipSlotInfo(it).slot;
+      return s === 'weapon_1h' || s === 'weapon_2h';
+    });
+    return { targetSlot, conflicts, pickOneToReplace: false };
+  }
+
+  if (targetSlot.slot === 'shield') {
+    // Un escudo reemplaza otro escudo Y también un arma a 2 manos si la llevas puesta
+    const conflicts = currentlyEquipped.filter((it) => {
+      const s = getEquipSlotInfo(it).slot;
+      return s === 'shield' || s === 'weapon_2h';
+    });
+    return { targetSlot, conflicts, pickOneToReplace: false };
+  }
+
+  if (targetSlot.slot === 'ring') {
+    const equippedRings = currentlyEquipped.filter((it) => getEquipSlotInfo(it).slot === 'ring');
+    if (equippedRings.length >= 2) {
+      return { targetSlot, conflicts: equippedRings, pickOneToReplace: true };
+    }
+    return { targetSlot, conflicts: [], pickOneToReplace: false };
+  }
+
+  if (targetSlot.max === 1) {
+    const conflicts = currentlyEquipped.filter((it) => getEquipSlotInfo(it).slot === targetSlot.slot);
+    return { targetSlot, conflicts, pickOneToReplace: false };
+  }
+
+  return { targetSlot, conflicts: [], pickOneToReplace: false };
+}
+
+// Verifica si un héroe (por su clase oficial de FetenQuest 4.1) puede equipar un objeto según sus restricciones
+function checkCanEquip(item, heroOrClassId) {
+  const heroObj = typeof heroOrClassId === 'object' && heroOrClassId !== null ? heroOrClassId : { classId: heroOrClassId };
+  const fqId = (heroObj.fqHeroId || '').toLowerCase();
+  const classId = (heroObj.classId || '').toLowerCase();
+  const className = (heroObj.className || '').toLowerCase();
+  const txt = `${item.traits || ''} ${item.restriction || ''} ${item.usableBy || ''} ${(item.properties || []).join(' ')}`.toLowerCase();
+
+  // Caso especial: Estrella del Blood Bowl no puede equipar armas convencionales ni escudo
+  if (fqId === 'fq_bloodbowl' || className.includes('blood bowl')) {
+    const slot = getEquipSlotInfo(item).slot;
+    const isBall = `${item.name || ''}`.toLowerCase().includes('balón') || `${item.name || ''}`.toLowerCase().includes('balon');
+    if (!isBall && (slot === 'weapon_1h' || slot === 'weapon_2h' || slot === 'shield')) {
+      return { ok: false, reason: 'Estrella del Blood Bowl no usa armas ni escudo' };
+    }
+  }
+
+  if (!txt.trim()) return { ok: true, reason: 'Compatible con tu clase' };
+
+  const isMago = fqId === 'fq_mago' || (classId === 'mago' && !fqId);
+  const isBrujo = fqId === 'fq_brujo' || (classId === 'brujo' && !fqId && !className.includes('caos'));
+  const isOrco = fqId === 'fq_orco' || className.includes('orco');
+  const isSacerdote = fqId === 'fq_sacerdote' || className.includes('sacerdote') || classId === 'clerigo';
+  const isHerrero = fqId === 'fq_herrero_runico' || className.includes('herrero');
+  const isEnano = fqId === 'fq_enano' || className.includes('enano');
+  const isMatador = fqId === 'fq_matador' || className.includes('matador');
+  const isLadron = fqId === 'fq_ladron' || className.includes('ladrón') || className.includes('ladron');
+  const isPicaro = fqId === 'fq_picaro' || className.includes('pícaro') || className.includes('picaro') || (classId === 'picaro' && !isLadron);
+  const isDruida = fqId === 'fq_druida' || className.includes('druida') || classId === 'druida';
+  const isCazadorBrujas = fqId === 'fq_cazador_brujas' || className.includes('cazador de brujas');
+  const isCazador = (fqId === 'fq_cazador' || (className.includes('cazador') && !isCazadorBrujas));
+  const isExplorador = fqId === 'fq_explorador' || className.includes('explorador');
+  const isElfo = fqId === 'fq_elfo' || className.includes('elfo');
+  const isBerserker = fqId === 'fq_berserker' || className.includes('berserker');
+  const isOgro = fqId === 'fq_ogro' || className.includes('ogro');
+  const isGuerreroCaos = fqId === 'fq_guerrero_caos' || className.includes('guerrero del caos');
+  const isSmallHero = isEnano || isHerrero || isMatador;
+
+  // 1. Exclusivas ("EXCLUSIVA: Solo ...")
+  if (txt.includes('solo mago') && !isMago) {
+    return { ok: false, reason: 'Exclusivo de Mago / Maga' };
+  }
+  if (txt.includes('solo brujo') && !isBrujo) {
+    return { ok: false, reason: 'Exclusivo de Brujo / Bruja' };
+  }
+  if (txt.includes('solo orco') && !isOrco) {
+    return { ok: false, reason: 'Exclusivo de Orco' };
+  }
+  if ((txt.includes('solo pícaro') || txt.includes('solo picaro')) && !isPicaro && !isLadron) {
+    return { ok: false, reason: 'Exclusivo de Pícaro o Ladrón' };
+  }
+  if (txt.includes('exclusivo estrella del blood bowl') && fqId !== 'fq_bloodbowl') {
+    return { ok: false, reason: 'Exclusivo de Estrella del Blood Bowl' };
+  }
+
+  // 2. Prohibiciones oficiales de FetenQuest 4.1
+  if (txt.includes('no mago') && isMago) {
+    return { ok: false, reason: 'El Mago no puede equipar este objeto' };
+  }
+  if (txt.includes('no orco') && isOrco) {
+    return { ok: false, reason: 'El Orco no puede equipar este objeto' };
+  }
+  if ((txt.includes('no sacerdote') || txt.includes('sin filo')) && isSacerdote) {
+    return { ok: false, reason: 'El Sacerdote de Sigmar solo usa armas contundentes' };
+  }
+  if (txt.includes('no herrero') && isHerrero) {
+    return { ok: false, reason: 'El Herrero Rúnico no puede equipar este objeto' };
+  }
+  if ((txt.includes('no ladrón') || txt.includes('no ladron')) && isLadron) {
+    return { ok: false, reason: 'El Ladrón no puede equipar este objeto' };
+  }
+  if ((txt.includes('no pícaro') || txt.includes('no picaro')) && isPicaro) {
+    return { ok: false, reason: 'El Pícaro no puede equipar este objeto' };
+  }
+  if (txt.includes('no matador') && isMatador) {
+    return { ok: false, reason: 'El Matador no usa armadura ni escudo' };
+  }
+  if (txt.includes('no druida') && isDruida) {
+    return { ok: false, reason: 'El Druida no usa equipo metálico ni armas de pólvora' };
+  }
+  if (txt.includes('no cazador de brujas') && isCazadorBrujas) {
+    return { ok: false, reason: 'El Cazador de Brujas no puede equipar este objeto' };
+  }
+  if (txt.includes('no cazador,') || txt.endsWith('no cazador.')) {
+    if (isCazador) return { ok: false, reason: 'El Cazador no puede equipar esta armadura pesada' };
+  }
+  if (txt.includes('no explorador') && isExplorador) {
+    return { ok: false, reason: 'El Explorador no usa Armadura de Placas' };
+  }
+  if (txt.includes('no elfo') && isElfo) {
+    return { ok: false, reason: 'El Elfo no usa armas de pólvora' };
+  }
+  if (txt.includes('no berserker') && isBerserker) {
+    return { ok: false, reason: 'El Berserker no usa armas a distancia' };
+  }
+  if (txt.includes('no ogro') && isOgro) {
+    return { ok: false, reason: 'El Ogro no usa armas a distancia' };
+  }
+  if (txt.includes('no guerrero caos') && isGuerreroCaos) {
+    return { ok: false, reason: 'El Guerrero del Caos no usa arcos/ballestas' };
+  }
+  if ((txt.includes('no pequeños') || txt.includes('no utilizable por miniaturas pequeñas')) && isSmallHero) {
+    return { ok: false, reason: 'Demasiado grande para miniaturas Pequeñas (Enano/Herrero/Matador)' };
+  }
+
   return { ok: true, reason: 'Compatible con tu clase' };
 }
 
@@ -313,6 +552,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [rechargePickerOpen, setRechargePickerOpen] = useState(false);
   const [allyTargetId, setAllyTargetId] = useState('');
   const [tradeItemId, setTradeItemId] = useState(null);
+  const [equipConfirmModal, setEquipConfirmModal] = useState(null); // { item, targetSlot, conflicts, pickOneToReplace }
   const [tradeTargetId, setTradeTargetId] = useState('');
   const [craftRollInput, setCraftRollInput] = useState('');
   const [craftOutcome, setCraftOutcome] = useState(null);
@@ -771,10 +1011,59 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   };
 
   const toggleEquipItem = (itemId) => {
+    const enrichedInv = (hero.inventory || []).map(enrichGearItem);
+    const target = enrichedInv.find((it) => it.id === itemId);
+    if (!target) return;
+
+    // 1. Si ya está equipado -> guardarlo en la mochila directamente
+    if (target.equipped) {
+      const nextInv = (hero.inventory || []).map((it) =>
+        it.id === itemId ? { ...it, equipped: false } : it
+      );
+      pushHeroUpdate({ ...hero, inventory: nextInv });
+      showToast(`📦 Guardado en mochila: ${target.name}`);
+      return;
+    }
+
+    // 2. Verificar restricciones oficiales de clase antes de equipar
+    const compat = checkCanEquip(target, hero);
+    if (!compat.ok) {
+      showToast(`⚠️ No puedes equipar ${target.name}: ${compat.reason}`);
+      return;
+    }
+
+    // 3. Verificar conflictos de ranuras (arma 1M/2M, escudo, torso, cabeza, capa, 2 anillos, 1 amuleto)
+    const { targetSlot, conflicts, pickOneToReplace } = findEquipConflicts(target, enrichedInv);
+    if (conflicts.length > 0) {
+      setEquipConfirmModal({
+        item: target,
+        targetSlot,
+        conflicts,
+        pickOneToReplace,
+      });
+      return;
+    }
+
+    // 4. Ranura libre -> equipar de inmediato
     const nextInv = (hero.inventory || []).map((it) =>
-      it.id === itemId ? { ...it, equipped: !it.equipped } : it
+      it.id === itemId ? { ...it, equipped: true } : it
     );
     pushHeroUpdate({ ...hero, inventory: nextInv });
+    showToast(`✅ Equipado (${targetSlot.label}): ${target.name}`);
+  };
+
+  const confirmReplaceEquip = (removeIds = []) => {
+    if (!equipConfirmModal?.item) return;
+    const removeSet = new Set(removeIds);
+    const newItemId = equipConfirmModal.item.id;
+    const nextInv = (hero.inventory || []).map((it) => {
+      if (it.id === newItemId) return { ...it, equipped: true };
+      if (removeSet.has(it.id)) return { ...it, equipped: false };
+      return it;
+    });
+    pushHeroUpdate({ ...hero, inventory: nextInv });
+    showToast(`🔄 Equipado: ${equipConfirmModal.item.name}`);
+    setEquipConfirmModal(null);
   };
 
   const transferItemToAlly = async (itemId, targetId) => {
@@ -1939,7 +2228,8 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             .reduce((sum, it) => sum + (it.defDiceVal || 0), 0);
 
           const renderItemCard = (it) => {
-            const compat = checkCanEquip(it, hero.classId);
+            const compat = checkCanEquip(it, hero);
+            const slotMeta = !it.isConsumable ? getEquipSlotInfo(it) : null;
             const rMeta = getRarityMeta(it.rarity || 'comun');
             // Comparador automático contra tu arma equipada actual
             let compareBadge = null;
@@ -1970,6 +2260,11 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-stone-800 text-amber-300">
                         {it.type}
                       </span>
+                      {slotMeta && slotMeta.slot !== 'misc' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
+                          {slotMeta.icon} {slotMeta.label}
+                        </span>
+                      )}
                       {it.dice && (
                         <span className="text-[10px] font-black px-2 py-0.5 rounded bg-red-950/80 border border-red-700/60 text-red-200">
                           {it.dice}
@@ -2182,6 +2477,44 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 <>
                   {gearSubTab === 'equipped' && (
                     <div className="space-y-2.5">
+                      {/* Resumen Visual de Ranuras de Equipo */}
+                      {(() => {
+                        const eqBySlot = (slotKey) => equippedItems.filter((it) => getEquipSlotInfo(it).slot === slotKey);
+                        const w2h = eqBySlot('weapon_2h')[0];
+                        const w1h = eqBySlot('weapon_1h')[0];
+                        const sh = eqBySlot('shield')[0];
+                        const hd = eqBySlot('head')[0];
+                        const tr = eqBySlot('torso')[0];
+                        const cl = eqBySlot('cloak')[0];
+                        const am = eqBySlot('amulet')[0];
+                        const rings = eqBySlot('ring');
+                        const slotBadges = [
+                          { label: w2h ? `⚔️ 2M: ${w2h.name}` : w1h ? `🗡️ Arma: ${w1h.name}` : '🗡️ Arma: Vacío', active: Boolean(w2h || w1h) },
+                          { label: w2h ? '🛡️ Escudo: Ocupado (2M)' : sh ? `🛡️ ${sh.name}` : '🛡️ Escudo: Vacío', active: Boolean(sh) },
+                          { label: hd ? `🪖 ${hd.name}` : '🪖 Cabeza: Vacío', active: Boolean(hd) },
+                          { label: tr ? `🦺 ${tr.name}` : '🦺 Torso: Vacío', active: Boolean(tr) },
+                          { label: cl ? `🧥 ${cl.name}` : '🧥 Capa: Vacío', active: Boolean(cl) },
+                          { label: `💍 Anillos: ${rings.length}/2`, active: rings.length > 0 },
+                          { label: am ? `📿 ${am.name}` : '📿 Amuleto: 0/1', active: Boolean(am) },
+                        ];
+                        return (
+                          <div className="p-2.5 rounded-2xl bg-stone-950/90 border border-stone-800 flex flex-wrap gap-1.5 text-[10px]">
+                            {slotBadges.map((sb, idx) => (
+                              <span
+                                key={idx}
+                                className={`px-2 py-1 rounded-lg font-bold border ${
+                                  sb.active
+                                    ? 'bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
+                                    : 'bg-stone-900/70 border-stone-800 text-stone-500'
+                                }`}
+                              >
+                                {sb.label}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
                       {equippedItems.length === 0 ? (
                         <div className="grimoire-panel rounded-2xl p-6 text-center text-stone-400 text-xs">
                           No llevas nada equipado aún. Ve a <strong>🎒 Mochila</strong> para equipar tu arma o armadura.
@@ -4322,6 +4655,114 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       })()}
 
       {/* ==================== MODAL HISTORIAL DEL BUZÓN (EVENTOS Y BOTINES RECIBIDOS) ==================== */}
+      {/* ==================== MODAL DE CONFIRMACIÓN DE REEMPLAZO DE EQUIPO (RANURAS) ==================== */}
+      {equipConfirmModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setEquipConfirmModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-stone-950 border-2 border-amber-500/80 p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-stone-800 pb-3">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                  {equipConfirmModal.targetSlot.icon} {equipConfirmModal.targetSlot.label}
+                </div>
+                <h3 className="font-display text-lg font-black text-white mt-0.5">
+                  🔄 ¿Quieres reemplazar tu equipo?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEquipConfirmModal(null)}
+                className="px-2.5 py-1 rounded-lg bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-emerald-950/40 border border-emerald-600/50 space-y-0.5 text-xs">
+              <div className="text-[10px] font-black uppercase text-emerald-300">✨ Vas a equipar:</div>
+              <div className="font-bold text-sm text-white">
+                {equipConfirmModal.item.name}{' '}
+                {equipConfirmModal.item.dice ? (
+                  <span className="text-amber-300">({equipConfirmModal.item.dice})</span>
+                ) : null}
+              </div>
+              {equipConfirmModal.targetSlot.slot === 'weapon_2h' &&
+                equipConfirmModal.conflicts.some((c) => getEquipSlotInfo(c).slot === 'shield') && (
+                  <div className="text-[11px] text-amber-200 mt-1">
+                    ⚠️ Al ser un arma a <strong>2 Manos</strong>, también se desequipará tu Escudo.
+                  </div>
+                )}
+              {equipConfirmModal.targetSlot.slot === 'shield' &&
+                equipConfirmModal.conflicts.some((c) => getEquipSlotInfo(c).slot === 'weapon_2h') && (
+                  <div className="text-[11px] text-amber-200 mt-1">
+                    ⚠️ No puedes usar Escudo junto a un arma a <strong>2 Manos</strong>; tu arma actual pasará a la mochila.
+                  </div>
+                )}
+            </div>
+
+            {equipConfirmModal.pickOneToReplace ? (
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-amber-200">
+                  💍 Ya llevas 2 anillos equipados (máximo 2). Elige cuál guardar en la mochila:
+                </div>
+                {equipConfirmModal.conflicts.map((oldRing) => (
+                  <button
+                    key={oldRing.id}
+                    type="button"
+                    onClick={() => confirmReplaceEquip([oldRing.id])}
+                    className="w-full py-2.5 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs text-left flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span>🔄 Reemplazar: {oldRing.name}</span>
+                    <span>→</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setEquipConfirmModal(null)}
+                  className="w-full py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs cursor-pointer"
+                >
+                  ✕ Cancelar
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="p-3 rounded-2xl bg-rose-950/35 border border-rose-700/50 space-y-1 text-xs">
+                  <div className="text-[10px] font-black uppercase text-rose-300">
+                    📦 Se guardará en tu mochila:
+                  </div>
+                  {equipConfirmModal.conflicts.map((oldIt) => (
+                    <div key={oldIt.id} className="font-bold text-stone-100">
+                      • {oldIt.name} {oldIt.dice ? `(${oldIt.dice})` : ''}
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEquipConfirmModal(null)}
+                    className="py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs cursor-pointer"
+                  >
+                    ✕ Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => confirmReplaceEquip(equipConfirmModal.conflicts.map((c) => c.id))}
+                    className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer shadow"
+                  >
+                    ✅ Sí, Reemplazar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {inboxHistoryOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setInboxHistoryOpen(false)}>
           <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-stone-950 border border-amber-500/60 p-5 space-y-3 shadow-2xl" onClick={(e) => e.stopPropagation()}>
