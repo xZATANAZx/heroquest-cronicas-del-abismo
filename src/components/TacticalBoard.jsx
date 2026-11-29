@@ -573,6 +573,7 @@ export default function TacticalBoard({
   const [v7HeroTarget, setV7HeroTarget] = useState('ALL');
   const [v7LairUsed, setV7LairUsed] = useState(false);
   const [selectedLairRoomId, setSelectedLairRoomId] = useState('');
+  const [unlockedLairRooms, setUnlockedLairRooms] = useState([]); // Salas oscuras habilitadas por una Guarida
   const [pendingBoardPlacement, setPendingBoardPlacement] = useState(null); // { kind, type, label, questData? }
   const [dmPlacedTokens, setDmPlacedTokens] = useState([]); // [{ uid, x, y, kind, type, label, questData?, roomId? }]
   const [pendingNextBonus, setPendingNextBonus] = useState(null); // { target, goldBonus, materialId, materialQty, label }
@@ -643,9 +644,15 @@ export default function TacticalBoard({
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
-  // Conjuntos de casillas oscuras, muros bloqueados, piezas ocupadas y puertas existentes
+  // Conjuntos de casillas oscuras (excluyendo salas ya desbloqueadas por Guarida), muros bloqueados, piezas ocupadas y puertas existentes
   const getBoardOccupancySets = () => {
-    const darkSet = new Set(currentMap.darkCells || []);
+    const unlockedSet = new Set(unlockedLairRooms);
+    const darkSet = new Set(
+      (currentMap.darkCells || []).filter((ck) => {
+        const [x, y] = ck.split(',').map(Number);
+        return !unlockedSet.has(getRoomAt(x, y));
+      })
+    );
     const blockedSet = new Set();
     const occupiedSet = new Set();
     const doorEdgeSet = new Set();
@@ -686,8 +693,79 @@ export default function TacticalBoard({
     return { darkSet, blockedSet, occupiedSet, doorEdgeSet };
   };
 
-  // Encuentra un borde de muro TÁCTICAMENTE VÁLIDO para colocar una puerta en una sala (NUNCA al borde exterior ni hacia casillas bloqueadas/oscuras)
-  const findValidDoorEdgeForRoom = (roomId) => {
+  // BFS real desde la sala de inicio: devuelve TODAS las casillas a las que los héroes pueden llegar sin paredes bloqueadas ni callejones sellados
+  const computeReachableCells = () => {
+    const { darkSet, blockedSet, doorEdgeSet } = getBoardOccupancySets();
+    const startRoomObj = getRoomObj(currentMap.startRoom || 'R14');
+    const startCells = startRoomObj
+      ? getRoomCells(startRoomObj).filter((c) => !darkSet.has(`${c.x},${c.y}`) && !blockedSet.has(`${c.x},${c.y}`))
+      : [];
+    const visited = new Set();
+    const queue = [];
+    startCells.forEach((c) => {
+      const k = `${c.x},${c.y}`;
+      visited.add(k);
+      queue.push(c);
+    });
+
+    const dirs = [
+      { edge: 'N', dx: 0, dy: -1, opp: 'S' },
+      { edge: 'S', dx: 0, dy: 1, opp: 'N' },
+      { edge: 'E', dx: 1, dy: 0, opp: 'W' },
+      { edge: 'W', dx: -1, dy: 0, opp: 'E' },
+    ];
+
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const curRoom = getRoomAt(cur.x, cur.y);
+      for (const d of dirs) {
+        const nx = cur.x + d.dx;
+        const ny = cur.y + d.dy;
+        if (nx < 0 || nx >= BOARD_COLS || ny < 0 || ny >= BOARD_ROWS) continue;
+        const nKey = `${nx},${ny}`;
+        if (visited.has(nKey) || darkSet.has(nKey) || blockedSet.has(nKey)) continue;
+        const nextRoom = getRoomAt(nx, ny);
+        if (nextRoom !== curRoom) {
+          // Cruzar muro requiere una puerta real en el borde compartido
+          const hasDoorBetween =
+            doorEdgeSet.has(`${cur.x},${cur.y},${d.edge}`) ||
+            doorEdgeSet.has(`${nx},${ny},${d.opp}`);
+          if (!hasDoorBetween) continue;
+        }
+        visited.add(nKey);
+        queue.push({ x: nx, y: ny });
+      }
+    }
+    return visited;
+  };
+
+  // Verifica si una sala ya tiene alguna puerta (nativa o del DM) conectada a cualquiera de sus muros
+  const roomHasAnyDoor = (roomId, doorEdgeSet) => {
+    const room = getRoomObj(roomId);
+    if (!room) return false;
+    const cells = getRoomCells(room);
+    const dirs = [
+      { edge: 'N', dx: 0, dy: -1, opp: 'S' },
+      { edge: 'S', dx: 0, dy: 1, opp: 'N' },
+      { edge: 'E', dx: 1, dy: 0, opp: 'W' },
+      { edge: 'W', dx: -1, dy: 0, opp: 'E' },
+    ];
+    for (const c of cells) {
+      for (const d of dirs) {
+        if (doorEdgeSet.has(`${c.x},${c.y},${d.edge}`)) return true;
+        const nx = c.x + d.dx;
+        const ny = c.y + d.dy;
+        if (nx >= 0 && nx < BOARD_COLS && ny >= 0 && ny < BOARD_ROWS) {
+          if (doorEdgeSet.has(`${nx},${ny},${d.opp}`)) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // Encuentra un borde de muro TÁCTICAMENTE VÁLIDO para colocar una puerta en una sala (NUNCA al borde exterior, NUNCA tapado por muebles ni muros bloqueados)
+  const findValidDoorEdgeForRoom = (roomId, { allowDarkInterior = false, reachableSet = null } = {}) => {
     const room = getRoomObj(roomId);
     if (!room) return null;
     const { darkSet, blockedSet, occupiedSet, doorEdgeSet } = getBoardOccupancySets();
@@ -702,24 +780,26 @@ export default function TacticalBoard({
 
     for (const c of cells) {
       const cKey = `${c.x},${c.y}`;
-      if (darkSet.has(cKey) || blockedSet.has(cKey)) continue;
+      if (blockedSet.has(cKey)) continue;
+      if (!allowDarkInterior && darkSet.has(cKey)) continue;
       for (const d of dirs) {
         const nx = c.x + d.dx;
         const ny = c.y + d.dy;
         // Prohibido salir fuera del tablero
         if (nx < 0 || nx >= BOARD_COLS || ny < 0 || ny >= BOARD_ROWS) continue;
         const nKey = `${nx},${ny}`;
-        if (darkSet.has(nKey) || blockedSet.has(nKey)) continue;
+        // El lado EXTERIOR de la puerta SIEMPRE debe ser transitable, iluminado y sin bloqueos ni muebles que tapen el paso
+        if (darkSet.has(nKey) || blockedSet.has(nKey) || occupiedSet.has(nKey)) continue;
+        if (reachableSet && reachableSet.size > 0 && !reachableSet.has(nKey)) continue;
         const neighborRoom = getRoomAt(nx, ny);
         if (neighborRoom === roomId) continue; // Es pared interior de la misma sala
         if (doorEdgeSet.has(`${c.x},${c.y},${d.edge}`) || doorEdgeSet.has(`${nx},${ny},${d.opp}`)) continue;
 
         let score = 0;
-        if (neighborRoom === 'CORRIDOR') score += 100; // Prioridad 1: conecta a pasillo transitable
-        else if (revealedRooms.has(neighborRoom)) score += 70; // Prioridad 2: conecta a sala ya revelada
-        else score += 35; // Prioridad 3: conecta a otra sala interior válida
+        if (neighborRoom === 'CORRIDOR') score += 120; // Prioridad 1: conecta directo a pasillo alcanzable
+        else if (revealedRooms.has(neighborRoom)) score += 80; // Prioridad 2: conecta a sala ya revelada
+        else score += 50; // Prioridad 3: conecta a otra sala activa alcanzable
         if (!occupiedSet.has(cKey)) score += 15;
-        if (!occupiedSet.has(nKey)) score += 10;
 
         candidates.push({ x: c.x, y: c.y, edge: d.edge, neighborRoom, score });
       }
@@ -770,55 +850,87 @@ export default function TacticalBoard({
     return { x: gx, y: gy, edge: safeEdge, neighborRoom: 'CORRIDOR' };
   };
 
-  // Lista de salas candidatas para instalar una Guarida (prioriza salas completamente vacías con muro de acceso válido)
+  // Lista de salas candidatas para instalar una Guarida:
+  // PRIORIDAD ESTRICTA: salas EN OSCURO (no usadas en la misión) o 100% VACÍAS SIN PUERTAS ni objetos, con acceso real alcanzable desde el mapa
   const getLairCandidateRooms = () => {
-    const { darkSet, occupiedSet } = getBoardOccupancySets();
-    return HQ_ROOMS.filter((r) => {
-      if (r.id === currentMap.startRoom) return false;
-      const cells = getRoomCells(r);
-      const activeCells = cells.filter((c) => !darkSet.has(`${c.x},${c.y}`));
-      if (activeCells.length < 4) return false;
-      return Boolean(findValidDoorEdgeForRoom(r.id));
-    })
-      .map((r) => {
+    const { darkSet, blockedSet, occupiedSet, doorEdgeSet } = getBoardOccupancySets();
+    const reachableSet = computeReachableCells();
+
+    const evaluateRooms = (requireNoDoors) =>
+      HQ_ROOMS.filter((r) => {
+        if (r.id === currentMap.startRoom) return false;
         const cells = getRoomCells(r);
-        const freeCells = cells.filter((c) => !darkSet.has(`${c.x},${c.y}`) && !occupiedSet.has(`${c.x},${c.y}`));
+        const nonBlockedCells = cells.filter((c) => !blockedSet.has(`${c.x},${c.y}`));
+        if (nonBlockedCells.length < 4) return false;
+
+        // NUNCA elegir una sala que ya tenga monstruos, muebles o tokens
         const hasNativeItems = (allMapItems || []).some(
           (it) => getRoomAt(it.x, it.y) === r.id && it.type !== 'door' && it.type !== 'secret_door'
         );
         const hasDmTokens = dmPlacedTokens.some((tk) => tk.roomId === r.id);
-        const isEmpty = !hasNativeItems && !hasDmTokens;
-        return {
-          id: r.id,
-          name: r.name,
-          isEmpty,
-          freeCount: freeCells.length,
-          totalCount: cells.length,
-        };
+        if (hasNativeItems || hasDmTokens) return false;
+
+        // Exigir que la sala NO tenga puertas previas
+        const hasDoors = roomHasAnyDoor(r.id, doorEdgeSet);
+        if (requireNoDoors && hasDoors) return false;
+
+        // Exigir que exista al menos 1 muro de acceso tácticamente válido y alcanzable desde startRoom
+        return Boolean(findValidDoorEdgeForRoom(r.id, { allowDarkInterior: true, reachableSet }));
       })
-      .sort((a, b) => {
-        if (a.isEmpty !== b.isEmpty) return a.isEmpty ? -1 : 1;
-        return b.freeCount - a.freeCount;
-      });
+        .map((r) => {
+          const cells = getRoomCells(r);
+          const darkCount = cells.filter((c) => darkSet.has(`${c.x},${c.y}`)).length;
+          const isDarkRoom = darkCount >= Math.ceil(cells.length * 0.5);
+          const freeCount = cells.filter((c) => !blockedSet.has(`${c.x},${c.y}`) && !occupiedSet.has(`${c.x},${c.y}`)).length;
+          const doorPreview = findValidDoorEdgeForRoom(r.id, { allowDarkInterior: true, reachableSet });
+          return {
+            id: r.id,
+            name: r.name,
+            isDarkRoom,
+            isEmpty: true,
+            hasDoors: roomHasAnyDoor(r.id, doorEdgeSet),
+            freeCount,
+            totalCount: cells.length,
+            accessLabel:
+              doorPreview?.neighborRoom === 'CORRIDOR'
+                ? 'Acceso desde Pasillo'
+                : `Acceso desde Sala ${doorPreview?.neighborRoom}`,
+          };
+        })
+        .sort((a, b) => {
+          // 1º Salas en oscuro sin puertas · 2º Salas vacías sin puertas · 3º Acceso desde pasillo · 4º Más espacio
+          if (a.isDarkRoom !== b.isDarkRoom) return a.isDarkRoom ? -1 : 1;
+          const aCor = a.accessLabel.includes('Pasillo') ? 1 : 0;
+          const bCor = b.accessLabel.includes('Pasillo') ? 1 : 0;
+          if (aCor !== bCor) return bCor - aCor;
+          return b.freeCount - a.freeCount;
+        });
+
+    const strictNoDoors = evaluateRooms(true);
+    if (strictNoDoors.length > 0) return strictNoDoors;
+    // Solo si un mapa no tiene ni una sola sala vacía sin puertas, permitir salas 100% vacías sin monstruos ni muebles
+    return evaluateRooms(false);
   };
 
-  // Instala automáticamente una Guarida completa en la sala elegida: Puerta Secreta válida + Mobiliario + Monstruos clicables + Objetivo de Recompensa
+  // Instala automáticamente una Guarida completa en la sala vacía/oscura elegida: desoscurece la sala + Puerta Secreta alcanzable + Mobiliario + Monstruos clicables + Objetivo de Recompensa
   const deployLairInRoom = (roomId, lairEvent) => {
     if (!roomId || !lairEvent?.lairSetup) return;
     const room = getRoomObj(roomId);
     if (!room) return;
-    const doorSpot = findValidDoorEdgeForRoom(roomId);
+    const reachableSet = computeReachableCells();
+    const doorSpot = findValidDoorEdgeForRoom(roomId, { allowDarkInterior: true, reachableSet });
     if (!doorSpot) {
-      showToast?.(`⚠️ La sala ${roomId} no tiene un muro transitable válido para puerta. Elige otra sala.`);
+      showToast?.(`⚠️ La sala ${roomId} no tiene un muro transitable y alcanzable para puerta. Elige otra sala.`);
       return;
     }
 
-    const { darkSet, occupiedSet } = getBoardOccupancySets();
+    const { blockedSet, occupiedSet } = getBoardOccupancySets();
     const localUsed = new Set(occupiedSet);
     // Reservar la casilla justo dentro de la puerta para que los héroes puedan entrar sin bloqueo
     localUsed.add(`${doorSpot.x},${doorSpot.y}`);
 
-    const roomCells = getRoomCells(room).filter((c) => !darkSet.has(`${c.x},${c.y}`));
+    // Como habilitamos la sala oscura para la Guarida, todas sus casillas no bloqueadas están disponibles
+    const roomCells = getRoomCells(room).filter((c) => !blockedSet.has(`${c.x},${c.y}`));
     const roomCellSet = new Set(roomCells.map((c) => `${c.x},${c.y}`));
     const lairGroupId = `lair-${Date.now()}`;
     const newTokens = [];
@@ -942,6 +1054,7 @@ export default function TacticalBoard({
       questData: { ...lairQuestData, tokenUid: rewardUid },
     });
 
+    setUnlockedLairRooms((prev) => (prev.includes(roomId) ? prev : [...prev, roomId]));
     setDmPlacedTokens((prev) => [...prev, ...newTokens]);
     setSelectedRoomId(roomId);
     if (firstMonsterUid) {
@@ -1054,6 +1167,7 @@ export default function TacticalBoard({
   // Auto-inyectar variación ordenada en una sala real al cargar cualquier misión oficial
   useEffect(() => {
     setV7LairUsed(false);
+    setUnlockedLairRooms([]);
     setRoundNum(1);
     setTurnPhase('heroes');
     setPendingNextBonus(null);
@@ -1868,7 +1982,7 @@ export default function TacticalBoard({
   // Si el mapa tiene darkCells oficiales (<dark> del Libro de Misiones), una sala está activa
   // si y solo si NO está cubierta por darkCells (coincidencia 100% exacta con el libro oficial).
   const activeMissionRooms = useMemo(() => {
-    const set = new Set();
+    const set = new Set(unlockedLairRooms);
     if (Array.isArray(currentMap.darkCells) && currentMap.darkCells.length > 0) {
       const darkSet = new Set(currentMap.darkCells);
       for (const r of HQ_ROOMS) {
@@ -1891,7 +2005,7 @@ export default function TacticalBoard({
       }
     });
     return set;
-  }, [allMapItems, currentMap]);
+  }, [allMapItems, currentMap, unlockedLairRooms]);
   const readAloud =
     ROOM_READ_ALOUD[selectedRoomId] ||
     'Al abrir la puerta, la luz de sus antorchas revela el interior de esta cámara silenciosa...';
@@ -2450,10 +2564,11 @@ export default function TacticalBoard({
               );
             })}
 
-            {/* Celdas Oscurecidas Oficiales (<dark> del Libro de Misiones — cubre salas y pasillos cerrados) */}
+            {/* Celdas Oscurecidas Oficiales (<dark> del Libro de Misiones — cubre salas y pasillos cerrados; se desoscurecen si se instala una Guarida) */}
             {(currentMap.darkCells || []).map((cellKey) => {
               const [dx, dy] = cellKey.split(',').map(Number);
               if (Number.isNaN(dx) || Number.isNaN(dy)) return null;
+              if (unlockedLairRooms.includes(getRoomAt(dx, dy))) return null;
               return (
                 <rect
                   key={`dk-${cellKey}`}
@@ -5168,18 +5283,22 @@ export default function TacticalBoard({
                               >
                                 <div className="flex items-center justify-between gap-1">
                                   <span className="font-black">Sala {rm.id}</span>
-                                  {rm.isEmpty && (
-                                    <span
-                                      className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
-                                        isSelected ? 'bg-emerald-900 text-emerald-200' : 'bg-emerald-950 text-emerald-300'
-                                      }`}
-                                    >
-                                      Vacía
-                                    </span>
-                                  )}
+                                  <span
+                                    className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
+                                      rm.isDarkRoom
+                                        ? isSelected
+                                          ? 'bg-purple-950 text-purple-200'
+                                          : 'bg-purple-950/90 text-purple-200'
+                                        : isSelected
+                                          ? 'bg-emerald-900 text-emerald-200'
+                                          : 'bg-emerald-950 text-emerald-300'
+                                    }`}
+                                  >
+                                    {rm.isDarkRoom ? '🌑 Oscura' : '✨ Vacía'}
+                                  </span>
                                 </div>
                                 <div className={`text-[10px] truncate ${isSelected ? 'text-slate-900' : 'text-slate-400'}`}>
-                                  {rm.freeCount} casillas libres
+                                  {rm.accessLabel} · {rm.freeCount} cas.
                                 </div>
                               </button>
                             );
