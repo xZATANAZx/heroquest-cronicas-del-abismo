@@ -1179,8 +1179,10 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     if (mode === 'fq') {
       const cur = Number(spellRepeats[spellKey] || 0);
       const nextRep = { ...spellRepeats, [spellKey]: Math.max(0, cur - 1) };
+      const lastUsedTag = `${spellKey}_${Math.max(0, cur - 1)}`;
+      const nextUsed = (hero.usedSpells || []).filter((id) => id !== lastUsedTag);
       setSpellRepeats(nextRep);
-      await pushHeroUpdate({ ...hero, usesLeft: nextUses, spellRepeats: nextRep });
+      await pushHeroUpdate({ ...hero, usesLeft: nextUses, spellRepeats: nextRep, usedSpells: nextUsed });
     } else {
       const nextUsed = (hero.usedSpells || []).filter((id) => id !== spellKey);
       await pushHeroUpdate({ ...hero, usesLeft: nextUses, usedSpells: nextUsed });
@@ -4856,19 +4858,50 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       {/* ==================== MODAL HISTORIAL DEL BUZÓN (EVENTOS Y BOTINES RECIBIDOS) ==================== */}
       {/* ==================== MODAL DE RECARGA DE HECHIZO POR ARMA (EJ. BÁCULO DE CENIZA ARCANA · 1 VEZ/MISIÓN) ==================== */}
       {itemSpellRechargeModal && (() => {
+        const resolveUsedSpellName = (rawId) => {
+          const idStr = String(rawId || '');
+          // 1. Hechizos del Caos (id: chaos_<range>_<roll>)
+          if (idStr.startsWith('chaos_')) {
+            const parts = idStr.split('_');
+            const rangePart = parts[1] || '';
+            const rollNum = Number(parts[2]);
+            const foundChaos =
+              FQ_CHAOS_SPELLS_D20.find((x) => x.range === rangePart) ||
+              (!Number.isNaN(rollNum)
+                ? FQ_CHAOS_SPELLS_D20.find((x) => rollNum >= x.min && rollNum <= x.max)
+                : null);
+            if (foundChaos) {
+              return { name: `Hechizo del Caos: ${foundChaos.name}`, sub: foundChaos.text };
+            }
+          }
+          // 2. Hechizos del catálogo / héroe clásico
+          const heroSp = getHeroSpells().find((s) => s.id === idStr);
+          if (heroSp) return { name: heroSp.name, sub: heroSp.desc || '' };
+          const catSp = (SPELLS_CATALOG || []).find((s) => s.id === idStr);
+          if (catSp) return { name: catSp.name, sub: catSp.desc || '' };
+          return { name: idStr, sub: '' };
+        };
+
         const spentFq = Object.entries(spellRepeats || {})
           .filter(([, cnt]) => Number(cnt) > 0)
           .map(([spKey, cnt]) => {
             const parts = spKey.split('_');
             const spellName = parts.length >= 3 ? parts.slice(2).join('_') : spKey;
-            return { mode: 'fq', key: spKey, name: spellName, spent: Number(cnt) };
+            return { mode: 'fq', key: spKey, name: spellName, sub: `Usos gastados: ${cnt}`, spent: Number(cnt) };
           });
-        const spentClassic = (hero.usedSpells || []).map((id) => ({
-          mode: 'classic',
-          key: id,
-          name: id,
-          spent: 1,
-        }));
+
+        const spentClassic = (hero.usedSpells || [])
+          .filter((id) => !String(id || '').startsWith('fqsp_'))
+          .map((id) => {
+            const resolved = resolveUsedSpellName(id);
+            return {
+              mode: 'classic',
+              key: id,
+              name: resolved.name,
+              sub: resolved.sub,
+              spent: 1,
+            };
+          });
         const allSpent = [...spentFq, ...spentClassic];
 
         return (
@@ -4906,10 +4939,15 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     key={sp.key}
                     type="button"
                     onClick={() => executeItemSpellRecharge(sp.mode, sp.key, sp.name)}
-                    className="w-full py-2.5 px-3.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-black text-xs text-left flex items-center justify-between gap-2 cursor-pointer shadow"
+                    className="w-full py-2.5 px-3.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-left flex items-center justify-between gap-2 cursor-pointer shadow"
                   >
-                    <span>✨ {sp.name}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 text-amber-200">
+                    <div className="min-w-0">
+                      <div className="font-black text-xs">✨ {sp.name}</div>
+                      {sp.sub && (
+                        <div className="text-[10px] text-purple-100/85 truncate mt-0.5">{sp.sub}</div>
+                      )}
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 text-amber-200 font-black shrink-0">
                       +1 uso gratis
                     </span>
                   </button>
