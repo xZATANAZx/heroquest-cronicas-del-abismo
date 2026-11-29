@@ -619,6 +619,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [tradeItemId, setTradeItemId] = useState(null);
   const [equipConfirmModal, setEquipConfirmModal] = useState(null); // { item, targetSlot, conflicts, pickOneToReplace }
   const [itemSpellRechargeModal, setItemSpellRechargeModal] = useState(null); // { item, power }
+  const [lastActionUndo, setLastActionUndo] = useState(null); // Snapshot para revertir activaciones accidentales con sus penalizaciones
   const [tradeTargetId, setTradeTargetId] = useState('');
   const [craftRollInput, setCraftRollInput] = useState('');
   const [craftOutcome, setCraftOutcome] = useState(null);
@@ -1073,6 +1074,42 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     setTimeout(() => setActionToast(null), 3000);
   };
 
+  // Guarda un snapshot exacto del héroe antes de activar habilidades/hechizos/armas para poder deshacer cualquier clic accidental
+  const saveUndoSnapshot = (label) => {
+    if (!hero) return;
+    setLastActionUndo({
+      label,
+      prevPC: hero.currentPC ?? effectiveMaxPC,
+      prevPM: hero.currentPM ?? effectiveMaxPM,
+      prevUsedSpells: [...(hero.usedSpells || [])],
+      prevSpellRepeats: { ...(spellRepeats || {}) },
+      prevUsesLeft: { ...(usesLeft || {}) },
+      prevCooldowns: { ...(cooldowns || {}) },
+      prevActiveEffects: [...(hero.activeEffects || [])],
+    });
+  };
+
+  const undoLastAction = async () => {
+    if (!lastActionUndo || !hero) return;
+    const snap = lastActionUndo;
+    setUsesLeft(snap.prevUsesLeft);
+    setSpellRepeats(snap.prevSpellRepeats);
+    setCooldowns(snap.prevCooldowns);
+    setMobileInboxQueue([]);
+    await pushHeroUpdate({
+      ...hero,
+      currentPC: snap.prevPC,
+      currentPM: snap.prevPM,
+      usedSpells: snap.prevUsedSpells,
+      spellRepeats: snap.prevSpellRepeats,
+      usesLeft: snap.prevUsesLeft,
+      cooldowns: snap.prevCooldowns,
+      activeEffects: snap.prevActiveEffects,
+    });
+    setLastActionUndo(null);
+    showToast(`↩️ Deshecho: "${snap.label}" (usos, PC/PM y penalizaciones revertidos).`);
+  };
+
   const notifyDMAction = async (payload) => {
     try {
       await fetch('/api/actions', {
@@ -1177,6 +1214,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
         showToast('❤️ Ya tienes todos tus Puntos de Cuerpo al máximo.');
         return;
       }
+      saveUndoSnapshot(`${item.name} (+1 PC)`);
       const nextPC = Math.min(effectiveMaxPC, curPC + 1);
       await pushHeroUpdate({ ...hero, currentPC: nextPC });
       notifyDMAction({
@@ -1188,6 +1226,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       return;
     }
 
+    saveUndoSnapshot(`Habilidad de ${item.name}`);
     const nextUses = power.maxPerMission !== null ? { ...usesLeft, [power.key]: Math.max(0, rem - 1) } : usesLeft;
     if (power.maxPerMission !== null) setUsesLeft(nextUses);
     await pushHeroUpdate({ ...hero, usesLeft: nextUses });
@@ -1202,6 +1241,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const executeItemSpellRecharge = async (mode, spellKey, displayName) => {
     if (!itemSpellRechargeModal) return;
     const { item, power } = itemSpellRechargeModal;
+    saveUndoSnapshot(`${item.name}: Recargar ${displayName}`);
     const rem = usesLeft[power.key] !== undefined ? usesLeft[power.key] : (power.maxPerMission || 1);
     const nextUses = { ...usesLeft, [power.key]: Math.max(0, rem - 1) };
     setUsesLeft(nextUses);
@@ -1586,6 +1626,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       showToast(`⚠️ Necesitas ${sp.costPM} PM para lanzar ${sp.name}.`);
       return;
     }
+    saveUndoSnapshot(`Hechizo: ${sp.name}`);
 
     // ==================== VIENTOS DE LA MAGIA (REGLAS OFICIALES FETENQUEST 4.1) ====================
     // - En Shock (0 PM): solo tiras 1D6 en lugar de 2D6
@@ -2361,82 +2402,41 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               );
             })()}
 
-            {/* Identidad, Motivación, Alineamiento, Ventajas (Activables / Pasivas) y Desventajas */}
-            <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 text-xs">
-              <h3 className="font-bold uppercase tracking-wider text-amber-400">Rasgos, Alineamiento y Motivación</h3>
-              <p className="text-stone-300"><strong>Raza:</strong> {hero.raceTrait}</p>
-              {hero.alignment && (
-                <p className="text-stone-300"><strong>Alineamiento:</strong> {hero.alignment}</p>
-              )}
-              {hero.motivation && (
-                <p className="text-stone-300"><strong>Motivación ({hero.motivation.name}):</strong> {hero.motivation.desc}</p>
-              )}
-              <div className="space-y-2 pt-1">
-                {(hero.perks || []).map((p) => {
-                  const pAct = PERK_ACTIVE_ABILITIES[p.id];
-                  const matchedAb = pAct ? getHeroActiveAbilities().find((a) => a.id === pAct.id) : null;
-                  const cd = matchedAb ? cooldowns[matchedAb.id] || 0 : 0;
-                  const rem = matchedAb
-                    ? usesLeft[matchedAb.id] !== undefined
-                      ? usesLeft[matchedAb.id]
-                      : matchedAb.maxUses
-                    : null;
-                  const blocked = matchedAb && (cd > 0 || (matchedAb.maxUses !== null && rem <= 0));
-
-                  return (
-                    <div
-                      key={p.id}
-                      className="p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-700/60 text-emerald-100 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="font-bold text-emerald-300">✓ {p.name}</span>
-                          {matchedAb ? (
-                            <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-600/30 border border-amber-500/60 text-amber-200 font-bold">
-                              ⚡ Activable ({rem}/{matchedAb.maxUses})
-                            </span>
-                          ) : (
-                            <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300">
-                              Pasiva
-                            </span>
-                          )}
-                          <p className="text-[11px] text-stone-200 mt-0.5 leading-snug">{p.desc}</p>
-                        </div>
-                      </div>
-                      {matchedAb && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-emerald-800/50">
-                          {matchedAb.targetAlly && allHeroes.length > 0 && (
-                            <select
-                              value={allyTargetId || allHeroes.find((h) => h.id !== hero.id)?.id || hero.id}
-                              onChange={(e) => setAllyTargetId(e.target.value)}
-                              className="flex-1 px-2 py-1 rounded-lg bg-stone-950 border border-emerald-700/70 text-[11px] text-stone-100"
-                            >
-                              {allHeroes.map((h) => (
-                                <option key={h.id} value={h.id}>
-                                  Curar a: {h.name}{h.id === hero.id ? ' (Yo mismo)' : ''}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                          <button
-                            disabled={blocked}
-                            onClick={() => triggerAbilityToDM(matchedAb)}
-                            className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black font-black text-[11px] cursor-pointer"
-                          >
-                            {cd > 0 ? `Enfriando (${cd}t)` : rem <= 0 ? '✓ Usado' : '⚡ Activar y Avisar al DM'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {(hero.flaws || []).map((f) => (
-                  <div key={f.id} className="px-2.5 py-1.5 rounded-xl bg-red-950/60 border border-red-800/60 text-red-200">
-                    ✗ <strong>{f.name}:</strong> {f.desc}
+            {/* Perfil Oficial y Restricciones del Héroe (Limpio y ordenado, sin rasgos/alineamiento viejos) */}
+            {(() => {
+              const fqH = hero.fqHeroId ? FQ_HEROES.find((h) => h.id === hero.fqHeroId) : null;
+              const fqMeta = hero.fqHeroId ? FQ_HERO_SHOWCASE_META[hero.fqHeroId] : null;
+              return (
+                <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2 border-b border-stone-800 pb-2">
+                    <h3 className="font-bold uppercase tracking-wider text-amber-400">
+                      📜 Perfil de tu Héroe
+                    </h3>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-200">
+                      Rango {hero.level || 1} · {fqH?.size || 'Normal'}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
+                  {fqMeta?.summary && (
+                    <p className="text-stone-200 leading-relaxed">{fqMeta.summary}</p>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                    <div className="p-2.5 rounded-xl bg-stone-950/80 border border-stone-800">
+                      <div className="text-[10px] font-black uppercase text-stone-400">⚔️ Clase y Saber</div>
+                      <div className="text-stone-100 font-bold mt-0.5">
+                        {fqH?.name || hero.className}
+                        {hero.magicSaber ? ` · ${hero.magicSaber}` : ''}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-rose-950/35 border border-rose-800/50">
+                      <div className="text-[10px] font-black uppercase text-rose-300">🚫 Restricciones de Equipo</div>
+                      <div className="text-rose-100 mt-0.5 leading-snug">
+                        {fqH?.restrictions || hero.restrictions || 'Sin restricciones especiales de clase.'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </>
         )}
 
@@ -2499,7 +2499,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       )}
                       {it.equipped && (
                         <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500 text-black">
-                          ✓ PUESTO
+                          ✓ EQUIPADO
                         </span>
                       )}
                       {compareBadge && (
@@ -2588,20 +2588,41 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     : null;
                   const exhausted = rem !== null && rem <= 0;
                   return (
-                    <button
-                      type="button"
-                      disabled={exhausted}
-                      onClick={() => triggerEquippedItemPower(it, activePower)}
-                      className={`w-full py-2 px-3 rounded-xl text-xs font-black cursor-pointer transition ${
-                        exhausted
-                          ? 'bg-stone-900 border border-stone-700 text-stone-500 cursor-not-allowed'
-                          : 'bg-purple-700 hover:bg-purple-600 text-white shadow'
-                      }`}
-                    >
-                      {exhausted
-                        ? `✓ ${activePower.label} — Usada esta misión (0/${activePower.maxPerMission})`
-                        : `${activePower.icon} ${activePower.label} (${rem !== null ? `${rem}/${activePower.maxPerMission} · ` : ''}${activePower.badge})`}
-                    </button>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={exhausted}
+                        onClick={() => triggerEquippedItemPower(it, activePower)}
+                        className={`flex-1 py-2 px-3 rounded-xl text-xs font-black cursor-pointer transition ${
+                          exhausted
+                            ? 'bg-stone-900 border border-stone-700 text-stone-500 cursor-not-allowed'
+                            : 'bg-purple-700 hover:bg-purple-600 text-white shadow'
+                        }`}
+                      >
+                        {exhausted
+                          ? `✓ ${activePower.label} — Usada (0/${activePower.maxPerMission})`
+                          : `${activePower.icon} ${activePower.label} (${rem !== null ? `${rem}/${activePower.maxPerMission} · ` : ''}${activePower.badge})`}
+                      </button>
+                      {exhausted && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (lastActionUndo && lastActionUndo.label.includes(it.name)) {
+                              await undoLastAction();
+                              return;
+                            }
+                            const nextUses = { ...usesLeft, [activePower.key]: activePower.maxPerMission };
+                            setUsesLeft(nextUses);
+                            await pushHeroUpdate({ ...hero, usesLeft: nextUses });
+                            showToast(`↩️ Restaurada habilidad de ${it.name} (${activePower.maxPerMission}/${activePower.maxPerMission}).`);
+                          }}
+                          className="px-3 py-2 rounded-xl bg-amber-950/90 hover:bg-amber-800 border border-amber-500/60 text-amber-200 text-xs font-black cursor-pointer shrink-0"
+                          title="Deshacer uso accidental de esta habilidad"
+                        >
+                          ↩️ Deshacer
+                        </button>
+                      )}
+                    </div>
                   );
                 })()}
 
@@ -2704,7 +2725,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       : 'text-stone-400 hover:text-stone-200'
                   }`}
                 >
-                  🛡️ Puesto ({equippedItems.length})
+                  🛡️ Equipado ({equippedItems.length})
                 </button>
                 <button
                   onClick={() => setGearSubTab('consumables')}
@@ -2755,6 +2776,8 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                         const hd = eqBySlot('head')[0];
                         const tr = eqBySlot('torso')[0];
                         const cl = eqBySlot('cloak')[0];
+                        const br = eqBySlot('hands_armor')[0];
+                        const bt = eqBySlot('boots')[0];
                         const am = eqBySlot('amulet')[0];
                         const rings = eqBySlot('ring');
                         const slotBadges = [
@@ -2763,6 +2786,8 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                           { label: hd ? `🪖 ${hd.name}` : '🪖 Cabeza: Vacío', active: Boolean(hd) },
                           { label: tr ? `🦺 ${tr.name}` : '🦺 Torso: Vacío', active: Boolean(tr) },
                           { label: cl ? `🧥 ${cl.name}` : '🧥 Capa: Vacío', active: Boolean(cl) },
+                          { label: br ? `🧤 ${br.name}` : '🧤 Brazales: Vacío', active: Boolean(br) },
+                          { label: bt ? `🥾 ${bt.name}` : '🥾 Botas: Vacío', active: Boolean(bt) },
                           { label: `💍 Anillos: ${rings.length}/2`, active: rings.length > 0 },
                           { label: am ? `📿 ${am.name}` : '📿 Amuleto: 0/1', active: Boolean(am) },
                           ...(metallicArmorCount > 0
@@ -3046,6 +3071,22 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             return (
               <div className="space-y-4">
                 {/* Habilidades Exactas de FetenQuest para este Héroe */}
+                {/* Banner rápido de Deshacer última activación accidental */}
+                {lastActionUndo && (
+                  <div className="p-2.5 rounded-2xl bg-amber-950/55 border border-amber-500/70 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-amber-100 font-bold truncate">
+                      ↩️ ¿Activaste sin querer? ({lastActionUndo.label})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={undoLastAction}
+                      className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer shrink-0"
+                    >
+                      Deshacer todo
+                    </button>
+                  </div>
+                )}
+
                 <div className="grimoire-panel rounded-2xl p-4 border-emerald-600/50 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
@@ -3091,6 +3132,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                 type="button"
                                 disabled={spent}
                                 onClick={async () => {
+                                  saveUndoSnapshot(`Habilidad: ${ab.name}`);
                                   const nextUses = isPerQuest ? { ...usesLeft, [abKey]: Math.max(0, rem - 1) } : usesLeft;
                                   if (isPerQuest) setUsesLeft(nextUses);
                                   await pushHeroUpdate({ ...hero, usesLeft: nextUses });
@@ -3132,18 +3174,23 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                               >
                                 {spent ? '✓ Usada este reto' : '⚡ Activar y Avisar al DM'}
                               </button>
-                              {ab.usageType === 'per_quest_recharge' && spent && (
+                              {spent && (
                                 <button
                                   type="button"
                                   onClick={async () => {
+                                    if (lastActionUndo && lastActionUndo.label === `Habilidad: ${ab.name}`) {
+                                      await undoLastAction();
+                                      return;
+                                    }
                                     const nextUses = { ...usesLeft, [abKey]: 1 };
                                     setUsesLeft(nextUses);
                                     await pushHeroUpdate({ ...hero, usesLeft: nextUses });
-                                    showToast(`♻️ ¡${ab.name} recargada!`);
+                                    showToast(`↩️ ${ab.name} restaurada.`);
                                   }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 text-black font-black text-[10px] cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-black text-[10px] cursor-pointer shrink-0"
+                                  title="Deshacer uso accidental o recargar"
                                 >
-                                  ♻️ Recargar
+                                  {ab.usageType === 'per_quest_recharge' ? '♻️ Recargar' : '↩️ Deshacer'}
                                 </button>
                               )}
                             </div>
@@ -3187,14 +3234,34 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                               </div>
                               <div className="text-[10px] text-sky-300 font-semibold">📊 {sp.usesLabel}</div>
                               <p className="text-[11px] text-slate-200 leading-snug">{sp.desc}</p>
-                              <button
-                                type="button"
-                                disabled={used}
-                                onClick={() => castSpell(sp)}
-                                className="w-full mt-1 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
-                              >
-                                {used ? '✓ Usado' : '✨ Lanzar (Vientos Magia + Caos)'}
-                              </button>
+                              <div className="flex gap-1.5 mt-1">
+                                <button
+                                  type="button"
+                                  disabled={used}
+                                  onClick={() => castSpell(sp)}
+                                  className="flex-1 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
+                                >
+                                  {used ? '✓ Usado' : '✨ Lanzar (Vientos 2D6)'}
+                                </button>
+                                {used && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (lastActionUndo && lastActionUndo.label === `Hechizo: ${sp.name}`) {
+                                        await undoLastAction();
+                                        return;
+                                      }
+                                      const nextUsed = usedSpells.filter((id) => id !== sp.id);
+                                      await pushHeroUpdate({ ...hero, usedSpells: nextUsed });
+                                      showToast(`↩️ Devuelto uso a ${sp.name}.`);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-amber-950/90 hover:bg-amber-800 border border-amber-500/60 text-amber-200 font-black text-[11px] cursor-pointer shrink-0"
+                                    title="Deshacer lanzamiento accidental de este Hechizo del Caos"
+                                  >
+                                    ↩️
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -3279,29 +3346,50 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-300 leading-snug">{sp.text}</p>
-                              <button
-                                type="button"
-                                disabled={isExhausted}
-                                onClick={async () => {
-                                  await castSpell({
-                                    id: `${spId}_${usedCount}`,
-                                    fqSpellKey: spId,
-                                    name: sp.name,
-                                    school: sc.name,
-                                    spellLevel: sc.level,
-                                    costPM: needsPM ? 1 : 0,
-                                    dice: 0,
-                                    desc: sp.text,
-                                  });
-                                }}
-                                className="w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
-                              >
-                                {isExhausted
-                                  ? '✓ Agotado este reto'
-                                  : needsPM
-                                    ? '✨ Repetir (1 PM · Vientos 2D6)'
-                                    : '✨ Lanzar Gratis (Vientos 2D6)'}
-                              </button>
+                              <div className="flex gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isExhausted}
+                                  onClick={async () => {
+                                    await castSpell({
+                                      id: `${spId}_${usedCount}`,
+                                      fqSpellKey: spId,
+                                      name: sp.name,
+                                      school: sc.name,
+                                      spellLevel: sc.level,
+                                      costPM: needsPM ? 1 : 0,
+                                      dice: 0,
+                                      desc: sp.text,
+                                    });
+                                  }}
+                                  className="flex-1 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
+                                >
+                                  {isExhausted
+                                    ? '✓ Agotado este reto'
+                                    : needsPM
+                                      ? '✨ Repetir (1 PM · Vientos 2D6)'
+                                      : '✨ Lanzar Gratis (Vientos 2D6)'}
+                                </button>
+                                {usedCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (lastActionUndo && lastActionUndo.label === `Hechizo: ${sp.name}`) {
+                                        await undoLastAction();
+                                        return;
+                                      }
+                                      const nextRep = { ...spellRepeats, [spId]: Math.max(0, usedCount - 1) };
+                                      setSpellRepeats(nextRep);
+                                      await pushHeroUpdate({ ...hero, spellRepeats: nextRep });
+                                      showToast(`↩️ Devuelto 1 uso a ${sp.name}.`);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-amber-950/90 hover:bg-amber-800 border border-amber-500/60 text-amber-200 font-black text-[11px] cursor-pointer shrink-0"
+                                    title="Deshacer último lanzamiento accidental de este hechizo"
+                                  >
+                                    ↩️
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -3853,124 +3941,106 @@ export default function PlayerMobileView({ initialPlayerParam }) {
         {/* ==================== TAB 4: GUÍA ÚNICA DE TU PERSONAJE Y REGLAS ==================== */}
         {tab === 'guide' && (
           <div className="space-y-4 text-xs leading-relaxed">
-            {/* Guía Exacta del Héroe (FetenQuest si tiene fqHeroId, o clásica si es heredado) */}
-            {hero.fqHeroId && FQ_HERO_SHOWCASE_META[hero.fqHeroId] ? (() => {
+            {/* 1. TU HÉROE Y RESTRICCIONES */}
+            {hero.fqHeroId && FQ_HERO_SHOWCASE_META[hero.fqHeroId] && (() => {
               const fqH = FQ_HEROES.find((h) => h.id === hero.fqHeroId);
               const meta = FQ_HERO_SHOWCASE_META[hero.fqHeroId];
               return (
-                <div className="space-y-3">
-                  <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-amber-500/60 bg-amber-950/20">
-                    <h3 className="font-display text-base font-bold text-amber-300">
-                      ⚔️ Tu Héroe: {fqH?.name || hero.className}
-                    </h3>
-                    <p className="text-stone-100 font-semibold">{meta.summary}</p>
-                    <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700/50 text-rose-100">
-                      <strong>🚫 Restricciones ({fqH?.size || 'Normal'}):</strong> {fqH?.restrictions || hero.restrictions}
-                    </div>
-                  </div>
-                  <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-rose-500/50 bg-rose-950/15">
-                    <h3 className="font-display text-sm font-bold text-rose-300">
-                      💀 ¿Qué es una Pifia y qué es un Crítico?
-                    </h3>
-                    <div className="space-y-1.5 text-[11px] text-slate-200 leading-relaxed">
-                      <p>
-                        • <strong className="text-rose-300">Pifia en Magia (2D6 = 2, o 2–3 para Hechicero del Caos):</strong> El hechizo <strong>falla</strong>, pierdes tu acción y ese uso, y se tira automáticamente en la tabla de <strong>Vientos del Caos (2D6 − 2)</strong> sufriendo un efecto mágico peligroso.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">Crítico en Magia (2D6 = 12):</strong> ¡Éxito perfecto! El hechizo se lanza <strong>sin gastar su uso ni PM</strong> (y si era un pergamino, no se destruye).
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">Pifia en D20 (1 Natural):</strong> Fallo automático en la prueba de habilidad o salvación.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">Crítico en D20 (20 Natural):</strong> Éxito épico automático en la prueba.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="grimoire-panel rounded-2xl p-4 space-y-2">
-                    <h3 className="font-display text-sm font-bold text-amber-300">
-                      📖 Propiedades de Armas y Armaduras
-                    </h3>
-                    <div className="space-y-1.5">
-                      {FQ_WEAPON_PROPERTIES_GLOSSARY.map((gp) => (
-                        <div key={gp.tag} className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px]">
-                          <strong className="text-amber-200">{gp.icon} {gp.tag}:</strong>{' '}
-                          <span className="text-slate-300">{gp.desc}</span>
-                        </div>
-                      ))}
-                    </div>
+                <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-amber-500/60 bg-amber-950/20">
+                  <h3 className="font-display text-base font-bold text-amber-300">
+                    1. ⚔️ Tu Héroe: {fqH?.name || hero.className}
+                  </h3>
+                  <p className="text-stone-100 font-semibold">{meta.summary}</p>
+                  <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700/50 text-rose-100">
+                    <strong>🚫 Restricciones ({fqH?.size || 'Normal'}):</strong> {fqH?.restrictions || hero.restrictions}
                   </div>
                 </div>
               );
-            })() : CLASS_PERSONAL_GUIDES[hero.classId] ? (
-              <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-amber-500/60 bg-amber-950/20">
-                <h3 className="font-display text-base font-bold text-amber-300">
-                  ⚔️ Cómo Jugar tu {hero.className}
-                </h3>
-                <p className="text-stone-100 font-semibold">
-                  {CLASS_PERSONAL_GUIDES[hero.classId].summary}
-                </p>
-                <p className="text-stone-200">
-                  <strong className="text-amber-300">En tu turno:</strong>{' '}
-                  {CLASS_PERSONAL_GUIDES[hero.classId].howToPlay}
-                </p>
-                <p className="text-emerald-200 bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-800/50">
-                  <strong>💡 Consejo Pro:</strong> {CLASS_PERSONAL_GUIDES[hero.classId].proTip}
-                </p>
-              </div>
-            ) : null}
+            })()}
 
+            {/* 2. RANURAS DE EQUIPO Y MATERIALES (METAL PESADO VS CUERO/TELA VS ALEACIONES RÚNICAS) */}
+            <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 border-emerald-600/50">
+              <h3 className="font-display text-base font-bold text-emerald-300">
+                2. 🛡️ Ranuras de Equipo y Materiales
+              </h3>
+              <p className="text-stone-300">
+                Puedes equipar como máximo: <strong>1 Arma</strong> (1 Mano + <strong>1 Escudo</strong>, o <strong>1 Arma a 2 Manos sin Escudo</strong>), <strong>1 Cabeza</strong>, <strong>1 Torso</strong>, <strong>1 Capa</strong>, <strong>1 Brazales</strong>, <strong>1 Botas</strong>, <strong>2 Anillos</strong> y <strong>1 Amuleto</strong>.
+              </p>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="p-2 rounded-xl bg-slate-900/90 border border-slate-600/60 text-slate-200">
+                  <strong>⚙️ Metales Pesados (Hierro / Acero — Armadura Metálica):</strong> Cada pieza metálica equipada aplica <strong>−1 a tus tiradas de Vientos de la Magia</strong> (y anula pasivas como <em>Ligero como una Pluma</em>). Prohibida para Mago, Druida y Matador.
+                </div>
+                <div className="p-2 rounded-xl bg-emerald-950/50 border border-emerald-600/50 text-emerald-100">
+                  <strong>🧵 Tela y Cuero (No Metálicos):</strong> NO penalizan Vientos de la Magia ni movimiento. Ideales para lanzadores, Bardo, Druida, Cazador, Pícaro y Ladrón.
+                </div>
+                <div className="p-2 rounded-xl bg-purple-950/50 border border-purple-500/60 text-purple-100">
+                  <strong>✨ Aleaciones Rúnicas y Materiales Mágicos (Mithril / Artefactos):</strong> Otorgan defensas o bonos especiales <strong>sin contar como metal</strong> ni penalizar magia ni movimiento.
+                </div>
+              </div>
+            </div>
+
+            {/* 3. VIENTOS DE LA MAGIA Y VIENTOS DEL CAOS */}
+            <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 border-indigo-500/60 bg-indigo-950/15">
+              <h3 className="font-display text-base font-bold text-indigo-300">
+                3. 🌬️ Vientos de la Magia y 🌀 Vientos del Caos
+              </h3>
+              <div className="space-y-1.5 text-[11px] text-slate-200">
+                <p>• <strong>Cuándo se tiran:</strong> Automáticamente cada vez que lanzas un hechizo (2D6, o solo <strong>1D6 si estás en Shock con 0 PM</strong>).</p>
+                <p>• <strong>Modificadores automáticos:</strong> <strong>−1</strong> por cada pieza de <strong>Armadura Metálica</strong> equipada y <strong>+1</strong> con objetos como el <em>Amuleto del Saber Arcano</em>.</p>
+                <p>• <strong className="text-amber-300">🌟 Crítico (12):</strong> El hechizo se lanza perfecto <strong>sin gastar su uso ni PM</strong>.</p>
+                <p>• <strong className="text-rose-300">💀 Pifia (2, o 2–3 en Hechicero del Caos):</strong> El hechizo falla. En Saber Rúnico no pasa nada más; en Saber Arcano/Divino dispara <strong>Vientos del Caos (2D6 − 2)</strong>.</p>
+                <p>• <strong className="text-purple-300">🌀 Cuándo se activan los Vientos del Caos (2D6 − 2):</strong> Solo en <strong>Pifia</strong> (Arcano/Divino), en <strong>Inestabilidad (3–4 en Saber Arcano)</strong> o cuando un <strong>Hechicero del Caos saca Dobles</strong> (ej. 3+3, 4+4). El <strong>Saber Rúnico</strong> es inmune al Caos.</p>
+                <p>• <strong>Fases de Uso:</strong> Hechizos Nv.1 = 3 usos (1º gratis + 2 repeticiones pagando 1 PM c/u) · Nv.2 = 2 usos · Nv.3 = 1 uso. Armas como el <em>Báculo de Ceniza Arcana</em> pueden recargar 1 uso gratis (1 vez por misión).</p>
+              </div>
+            </div>
+
+            {/* 4. COMBATE, ARMAS CONTUNDENTES Y CRIATURAS GRANDES/JEFES */}
             <div className="grimoire-panel rounded-2xl p-4 space-y-2">
               <h3 className="font-display text-base font-bold text-amber-300 flex items-center gap-1.5">
-                <Dices className="w-4 h-4" /> ¿Qué Representa Cada Dado?
+                <Dices className="w-4 h-4" /> 4. ⚔️ Combate, Dados y Armas Contundentes
               </h3>
-              <div className="space-y-1.5 text-stone-200">
-                <p>• <strong>💀 Calavera (Dado HeroQuest):</strong> 1 Impacto al atacar.</p>
-                <p>• <strong>🛡️ Escudo Blanco (Dado HeroQuest):</strong> Bloquea 1 Calavera cuando te defiendes.</p>
-                <p>• <strong>🖤 Escudo Negro (Dado HeroQuest):</strong> Defensa de los monstruos (y daño especial para herir Espectros Etéreos con armas normales).</p>
-                <p>• <strong>🎲 Dado de 20 caras (d20):</strong> Pruebas de habilidad y salvaciones (`d20 + Mod + Comp`). <strong>Fácil 10 · Media 13 · Difícil 16 · Legendaria 19</strong>.</p>
-                <p>• <strong>⭐ Dado de Destino (d20 en ataque):</strong> Sacar <strong>20 Natural</strong> = +1 Calavera Crítica indefendible. Sacar <strong>1 Natural</strong> = Pifia (+1 Reloj del Caos).</p>
-                <p>• <strong>Ventaja / Desventaja:</strong> Con Ventaja repites 1 Dado de Combate (o tiras 2d20 y tomas el mayor). Con Desventaja tomas el menor.</p>
+              <div className="space-y-1.5 text-stone-200 text-[11px]">
+                <p>• <strong>💀 Calavera:</strong> 1 impacto al atacar con armas normales.</p>
+                <p>• <strong>🛡️ Escudo Blanco:</strong> Bloquea 1 impacto cuando defiendes como héroe.</p>
+                <p>• <strong>🖤 Escudo Negro:</strong> Defensa de monstruos (y hiere a Espectros Etéreos con armas normales).</p>
+                <p>• <strong className="text-amber-200">🔨 Armas Contundentes (Maza, Martillo, Bastón, Mangual):</strong> Atacan con <strong>ESCUDOS en vez de Calaveras</strong> (Escudo Blanco = 1 daño; Escudo Negro = <strong>aturde 1 turno</strong>). <strong className="text-rose-300">Importante: las criaturas con nombre propio (Jefes) y las criaturas grandes son INMUNES al aturdimiento.</strong></p>
+                <p>• <strong>🎲 Pruebas D20 (FUE · AGI · MEN · SUE):</strong> Fácil CD 10 · Media CD 13 · Difícil CD 16 · Legendaria CD 19. <strong>20 Natural = Crítico</strong> · <strong>1 Natural = Pifia</strong>.</p>
+              </div>
+              <div className="space-y-1.5 pt-1 border-t border-stone-800">
+                {FQ_WEAPON_PROPERTIES_GLOSSARY.map((gp) => (
+                  <div key={gp.tag} className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px]">
+                    <strong className="text-amber-200">{gp.tag}:</strong>{' '}
+                    <span className="text-slate-300">{gp.desc}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
+            {/* 5. TURNO DEL HÉROE, QUÉ SÍ Y QUÉ NO PUEDES HACER */}
             <div className="grimoire-panel rounded-2xl p-4 space-y-2">
-              <h3 className="font-display text-base font-bold text-emerald-300 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" /> Qué PUEDES Hacer en tu Turno
+              <h3 className="font-display text-base font-bold text-sky-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" /> 5. 🧭 Tu Turno en la Mazmorra
               </h3>
-              <p className="text-stone-300">En cada turno haces <strong>1 Movimiento + 1 Acción Principal</strong> (en el orden que quieras) + <strong>Acciones Gratuitas</strong>:</p>
-              <ul className="list-disc list-inside space-y-1 text-stone-200">
-                <li><strong>Mover:</strong> 8 casillas fijas sin enemigos visibles; o <strong>2d6 + Mod. DES</strong> en combate.</li>
-                <li><strong>Acción Principal (elige 1):</strong> Atacar, Lanzar Hechizo, Buscar Tesoros, Buscar Trampas, Buscar Puertas Secretas, Desarmar Trampa, Examinar Mueble o Cambiar Armadura.</li>
-                <li><strong>Acciones Gratuitas:</strong> Beber poción, abrir puerta, volcar una mesa (FUE CD 11 → +1 Def cobertura), o pasar un objeto guardado a un aliado adyacente.</li>
-                <li><strong>Empujar:</strong> Si haces al menos 1 herida cuerpo a cuerpo, puedes empujar al monstruo 1 casilla y ocupar su lugar.</li>
+              <ul className="list-disc list-inside space-y-1 text-stone-200 text-[11px]">
+                <li><strong>Movimiento + 1 Acción Principal</strong> (en el orden que quieras) + <strong>Acciones Gratuitas</strong>.</li>
+                <li><strong>Mover:</strong> <strong>2D6 casillas</strong> en combate (no en diagonal), o <strong>8 casillas fijas</strong> si no hay monstruos visibles.</li>
+                <li><strong>Acción Principal:</strong> Atacar · Lanzar Hechizo/Pergamino · Buscar Tesoros/Trampas/Puertas Secretas (solo sin monstruos visibles) · Desactivar Trampa · Cambiar Equipo.</li>
+                <li><strong>Acciones Gratuitas:</strong> Beber poción · Abrir puerta · Registrar mueble adyacente · Saltar foso (1 DC) · Pasar objeto a aliado adyacente.</li>
+                <li><strong>Empujar:</strong> Al hacer daño cuerpo a cuerpo (sin diagonal/alcance), puedes empujar al enemigo 1 casilla y ocupar su lugar.</li>
+                <li><strong>Estado de Shock (0 PM):</strong> Solo mueves 1D6, atacas con 1 DC, defiendes con 2 DC, no puedes buscar y tiras solo 1D6 en Vientos de la Magia.</li>
               </ul>
             </div>
 
-            <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-red-900/50">
-              <h3 className="font-display text-base font-bold text-red-300 flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4" /> Qué NO Puedes Hacer
-              </h3>
-              <ul className="list-disc list-inside space-y-1 text-stone-200">
-                <li><strong>NO</strong> puedes buscar Tesoros, Trampas ni Puertas Secretas si hay monstruos en la habitación o en tu Línea de Visión.</li>
-                <li><strong>NO</strong> puedes moverte en diagonal (solo atacar en diagonal si tu arma dice «Diagonal»).</li>
-                <li><strong>NO</strong> puedes usar Escudo si empuñas un arma a 2 manos.</li>
-                <li><strong>NO</strong> puedes atacar a distancia si tienes un enemigo adyacente.</li>
-                <li>Si llegas a <strong>0 PM (Shock)</strong>, solo mueves 1d6, atacas con 1 DC, defiendes máx. 2 DC y no puedes buscar hasta curar 1 PM.</li>
-              </ul>
-            </div>
-
-            {/* Novedades HQ-D20 v2 (Crafteo, Ciudad, Supervivencia y Cartas Oficiales) */}
+            {/* 6. PROGRESIÓN, GUARIDAS, CIUDAD Y BOTÓN DESHACER */}
             <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-purple-700/50">
               <h3 className="font-display text-base font-bold text-purple-300">
-                ✨ Reglas Clave HQ-D20 v2 (Misiones + Ciudad)
+                6. 🏛️ Progresión por Rangos, Ciudad y Deshacer
               </h3>
-              <ul className="list-disc list-inside space-y-1.5 text-stone-200">
-                <li><strong>🛠️ Trampas y Materiales:</strong> Si desarmas una trampa mecánica (Lanza o Roca), el DM te envía directo el <strong>Material de Crafteo</strong> (Veneno o Acero) a tu mochila.</li>
-                <li><strong>⚒️ Crafteo Digital y Botica Oficial:</strong> Combina materiales en <em>Equipo → Crafteo</em> o compra cualquiera de las <strong>20 Pociones Oficiales</strong> en la Torre del Alquimista. La <strong>Herrería</strong> forja y mejora Artefactos (Nv.1–5).</li>
-                <li><strong>🔥 Modo Relajado vs Supervivencia:</strong> En <strong>Supervivencia</strong>, los monstruos ganan +1 PC, los Jefes son Élite y las trampas +2 CD, pero recibes <strong>+25% XP y +20% Oro</strong> (y usa el Banco en Ciudad para evitar robos).</li>
-                <li><strong>🏛️ Ciudad Viva:</strong> Entre misiones visiten El Bastión para descansar, comer Banquetes, elegir contratos del Tablón y usar tu <strong>Profesión (-20%)</strong>.</li>
-                <li><strong>🎴 Cartas Oficiales:</strong> Tesoros, Trampas, Artefactos, Hechizos Elementales y Habilidades del Caballero están 100% integrados al sistema HQ-D20 v2.</li>
+              <ul className="list-disc list-inside space-y-1.5 text-stone-200 text-[11px]">
+                <li><strong>⭐ Rangos (1 al 10 por XP):</strong> Ganas XP al derrotar monstruos y superar retos. La progresión está balanceada al ritmo de varios retos por Rango.</li>
+                <li><strong>🏰 Guaridas Opcionales (Máx. 1 por misión):</strong> Salas secretas con puerta oculta, mobiliario, guardianes y botín único.</li>
+                <li><strong>🏛️ Ciudad y Viajes:</strong> Entre misiones pueden viajar por caminos llenos de dilemas y acertijos hasta la Ciudad para comprar en la Armería, usar el Templo (resurrección 500 MO + Cicatrices 2D6), el Banco y el Crafteo.</li>
+                <li><strong>↩️ Deshacer Activación Accidental:</strong> Si activas por error una habilidad, hechizo o poder de arma, usa el botón <strong>↩️ Deshacer</strong> para devolver el uso y revertir PC/PM y penalizaciones.</li>
               </ul>
             </div>
           </div>
