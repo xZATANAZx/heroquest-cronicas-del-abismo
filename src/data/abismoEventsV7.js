@@ -272,7 +272,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     narrative: 'Un cofre reluciente parece respirar suavemente. Tira Percepción antes de meter la mano.',
     successOutcome: { goldDelta: 65, narrative: 'Detectas la trampa viva y sacas 65 MO del doble fondo sin despertarlo.' },
     failOutcome: { pcDelta: -2, narrative: '¡Era un Mímico! Te muerde el brazo (−2 PC) y entra en combate en el tablero.' },
-    boardSpawn: { kind: 'monster', type: 'abomination', label: 'Mímico Voraz' },
+    boardSpawn: { kind: 'monster', type: 'mimic', monsterId: 'mimico', label: 'Mímico Voraz' },
   },
   {
     id: 'ev7_codex', type: 'Evento', icon: '📚', title: 'Códice Encadenado',
@@ -298,7 +298,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
   // --- EVENTOS DE GUARIDA OPCIONAL (MÁX. 1 POR RETO · ADAPTADOS A NUESTRO SISTEMA) ---
   {
     id: 'lair7_troll', type: 'Guarida', icon: '👹', title: 'Guarida Opcional: El Cubil del Troll',
-    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): El DM coloca una Puerta Secreta cerrada hacia una sala vacía del tablero. Si deciden abrirla, dentro aguarda un Troll de Obsidiana (AT 5, DF 5, PC 6, regenera 1 PC/turno). Si lo vencen reclaman su botín.',
+    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): Elige una sala vacía del tablero para instalar automáticamente la Puerta Secreta, el mobiliario del cubil y al Troll de Obsidiana. Si los héroes abren la puerta y lo vencen, reclaman su botín.',
     goldDelta: 140,
     fameDelta: 2,
     items: [{
@@ -310,11 +310,23 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
       price: 500,
       effect: 'Restaura TODOS tus Puntos de Cuerpo y otorga +1 DC Defensa hasta terminar la misión.',
     }],
+    lairSetup: {
+      doorType: 'secret_door',
+      doorLabel: 'Puerta Secreta: Cubil del Troll',
+      arrivalNarrative: 'Al deslizar la pared secreta, un hedor fétido golpea a los aventureros. Entre restos de presas y un cofre manchado de sangre seca, un gigantesco Troll de Obsidiana (Inmune al Aturdimiento · regenera PC) se levanta rugiendo. ¡Abátanlo para reclamar la Sangre de Troll Purificada y 140 MO!',
+      monsters: [
+        { type: 'gargoyle', monsterId: 'troll', label: 'JEFE GUARIDA: Troll de Obsidiana', isBoss: true },
+      ],
+      furniture: [
+        { type: 'chest', label: 'Cofre del Cubil del Troll' },
+        { type: 'torture_rack', label: 'Restos de Presas del Troll' },
+      ],
+    },
     boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta de Guarida (Troll)' },
   },
   {
     id: 'lair7_wight', type: 'Guarida', icon: '💀', title: 'Guarida Opcional: Cripta del Rey Tumulario',
-    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): El DM coloca una Puerta Secreta hacia una cámara sellada con un Rey Tumulario (AT 4, DF 4, PC 4) y 2 Esqueletos. Al derrotarlos pueden reclamar su espada rúnica.',
+    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): Elige una sala vacía del tablero para instalar automáticamente la Puerta Secreta, el sarcófago real, al Rey Tumulario y sus 2 Esqueletos guardianes. Al derrotarlos pueden reclamar su espada rúnica.',
     goldDelta: 120,
     fameDelta: 2,
     items: [{
@@ -328,11 +340,25 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
       properties: ['1 Mano', 'Diagonal', 'Daño Mágico'],
       effect: '3 DC de ataque con ataque diagonal. Daña a seres etéreos y cada Escudo Negro reduce −2 movimiento al objetivo.',
     }],
+    lairSetup: {
+      doorType: 'secret_door',
+      doorLabel: 'Puerta Secreta: Cripta del Rey Tumulario',
+      arrivalNarrative: 'La losa oculta cede revelando una cripta sepulcral cubierta de escarcha. Dos Esqueletos alzan sus guadañas frente a un antiguo sarcófago mientras el Rey Tumulario (Inmune al Aturdimiento) desenvaina su hoja helada. ¡Derroten a los guardianes para reclamar la Espada Tumularia de Escarcha y 120 MO!',
+      monsters: [
+        { type: 'dread_warrior', monsterId: 'guerrero_terror', label: 'JEFE GUARIDA: Rey Tumulario', isBoss: true },
+        { type: 'skeleton', monsterId: 'esqueleto', label: 'Esqueleto Guardián', isBoss: false },
+        { type: 'skeleton', monsterId: 'esqueleto', label: 'Esqueleto Guardián', isBoss: false },
+      ],
+      furniture: [
+        { type: 'tomb', label: 'Sarcófago del Rey Tumulario' },
+        { type: 'chest', label: 'Cofre Rúnico Sellado' },
+      ],
+    },
     boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta de Guarida (Tumulario)' },
   },
   {
     id: 'lair7_spider', type: 'Guarida', icon: '🕷️', title: 'Guarida Opcional: Nido de la Araña Madre',
-    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): El DM coloca una Puerta Secreta hacia una sala cubierta de telarañas con la Araña Madre (AT 4, DF 3, PC 5, Veneno). Al limpiar el nido obtienen su capa de seda.',
+    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): Elige una sala vacía del tablero para instalar automáticamente la Puerta Secreta, los restos del nido y a la Araña Madre. Al limpiar el nido obtienen su capa de seda.',
     goldDelta: 110,
     fameDelta: 1,
     items: [{
@@ -346,6 +372,19 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
       properties: ['No Metálica', '+1 Def'],
       effect: '+1 Dado de Defensa sin penalizar magia ni movimiento. Inmune a telarañas.',
     }],
+    lairSetup: {
+      doorType: 'secret_door',
+      doorLabel: 'Puerta Secreta: Nido de la Araña Madre',
+      arrivalNarrative: 'Al abrir el paso secreto, gruesas telarañas cuelgan del techo. La monstruosa Araña Madre (Inmune al Aturdimiento · Veneno) desciende siseando junto a una cría arácnida para defender un capullo reluciente. ¡Limpien el nido para conseguir la Capa de Seda Arácnida y 110 MO!',
+      monsters: [
+        { type: 'abomination', monsterId: 'arana_gigante', label: 'JEFE GUARIDA: Araña Madre', isBoss: true },
+        { type: 'goblin', monsterId: 'arana_gigante', label: 'Cría Arácnida', isBoss: false },
+      ],
+      furniture: [
+        { type: 'chest', label: 'Capullo con Botín' },
+        { type: 'alchemy_bench', label: 'Restos de Aventureros' },
+      ],
+    },
     boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta de Guarida (Araña)' },
   },
 ];

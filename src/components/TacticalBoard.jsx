@@ -572,6 +572,7 @@ export default function TacticalBoard({
   const [v7EventModal, setV7EventModal] = useState(null);
   const [v7HeroTarget, setV7HeroTarget] = useState('ALL');
   const [v7LairUsed, setV7LairUsed] = useState(false);
+  const [selectedLairRoomId, setSelectedLairRoomId] = useState('');
   const [pendingBoardPlacement, setPendingBoardPlacement] = useState(null); // { kind, type, label, questData? }
   const [dmPlacedTokens, setDmPlacedTokens] = useState([]); // [{ uid, x, y, kind, type, label, questData?, roomId? }]
   const [pendingNextBonus, setPendingNextBonus] = useState(null); // { target, goldBonus, materialId, materialQty, label }
@@ -640,6 +641,316 @@ export default function TacticalBoard({
       },
     ];
     return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  // Conjuntos de casillas oscuras, muros bloqueados, piezas ocupadas y puertas existentes
+  const getBoardOccupancySets = () => {
+    const darkSet = new Set(currentMap.darkCells || []);
+    const blockedSet = new Set();
+    const occupiedSet = new Set();
+    const doorEdgeSet = new Set();
+
+    (allMapItems || []).forEach((it) => {
+      const info = PIECE_TYPES[it.type];
+      const w = it.w || info?.defaultW || 1;
+      const h = it.h || info?.defaultH || 1;
+      if (it.type === 'door' || it.type === 'secret_door') {
+        doorEdgeSet.add(`${it.x},${it.y},${it.edge || 'N'}`);
+        return;
+      }
+      for (let dx = 0; dx < w; dx += 1) {
+        for (let dy = 0; dy < h; dy += 1) {
+          const key = `${it.x + dx},${it.y + dy}`;
+          occupiedSet.add(key);
+          if (it.type === 'blocked' || it.type === 'blocked_double') {
+            blockedSet.add(key);
+          }
+        }
+      }
+    });
+
+    dmPlacedTokens.forEach((tk) => {
+      if (tk.kind === 'door' || tk.kind === 'secret_door') {
+        doorEdgeSet.add(`${tk.x},${tk.y},${tk.edge || 'N'}`);
+        return;
+      }
+      const w = tk.w || 1;
+      const h = tk.h || 1;
+      for (let dx = 0; dx < w; dx += 1) {
+        for (let dy = 0; dy < h; dy += 1) {
+          occupiedSet.add(`${tk.x + dx},${tk.y + dy}`);
+        }
+      }
+    });
+
+    return { darkSet, blockedSet, occupiedSet, doorEdgeSet };
+  };
+
+  // Encuentra un borde de muro TÁCTICAMENTE VÁLIDO para colocar una puerta en una sala (NUNCA al borde exterior ni hacia casillas bloqueadas/oscuras)
+  const findValidDoorEdgeForRoom = (roomId) => {
+    const room = getRoomObj(roomId);
+    if (!room) return null;
+    const { darkSet, blockedSet, occupiedSet, doorEdgeSet } = getBoardOccupancySets();
+    const cells = getRoomCells(room);
+    const dirs = [
+      { edge: 'N', dx: 0, dy: -1, opp: 'S' },
+      { edge: 'S', dx: 0, dy: 1, opp: 'N' },
+      { edge: 'E', dx: 1, dy: 0, opp: 'W' },
+      { edge: 'W', dx: -1, dy: 0, opp: 'E' },
+    ];
+    const candidates = [];
+
+    for (const c of cells) {
+      const cKey = `${c.x},${c.y}`;
+      if (darkSet.has(cKey) || blockedSet.has(cKey)) continue;
+      for (const d of dirs) {
+        const nx = c.x + d.dx;
+        const ny = c.y + d.dy;
+        // Prohibido salir fuera del tablero
+        if (nx < 0 || nx >= BOARD_COLS || ny < 0 || ny >= BOARD_ROWS) continue;
+        const nKey = `${nx},${ny}`;
+        if (darkSet.has(nKey) || blockedSet.has(nKey)) continue;
+        const neighborRoom = getRoomAt(nx, ny);
+        if (neighborRoom === roomId) continue; // Es pared interior de la misma sala
+        if (doorEdgeSet.has(`${c.x},${c.y},${d.edge}`) || doorEdgeSet.has(`${nx},${ny},${d.opp}`)) continue;
+
+        let score = 0;
+        if (neighborRoom === 'CORRIDOR') score += 100; // Prioridad 1: conecta a pasillo transitable
+        else if (revealedRooms.has(neighborRoom)) score += 70; // Prioridad 2: conecta a sala ya revelada
+        else score += 35; // Prioridad 3: conecta a otra sala interior válida
+        if (!occupiedSet.has(cKey)) score += 15;
+        if (!occupiedSet.has(nKey)) score += 10;
+
+        candidates.push({ x: c.x, y: c.y, edge: d.edge, neighborRoom, score });
+      }
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0];
+  };
+
+  // Calcula el borde válido para una puerta colocada manualmente con clic (evita puertas flotando o hacia fuera del mapa)
+  const computeBestDoorEdgeAtCell = (gx, gy) => {
+    const { darkSet, blockedSet, doorEdgeSet } = getBoardOccupancySets();
+    const myRoom = getRoomAt(gx, gy);
+    const dirs = [
+      { edge: 'N', dx: 0, dy: -1, opp: 'S' },
+      { edge: 'S', dx: 0, dy: 1, opp: 'N' },
+      { edge: 'E', dx: 1, dy: 0, opp: 'W' },
+      { edge: 'W', dx: -1, dy: 0, opp: 'E' },
+    ];
+    const validHere = [];
+
+    for (const d of dirs) {
+      const nx = gx + d.dx;
+      const ny = gy + d.dy;
+      if (nx < 0 || nx >= BOARD_COLS || ny < 0 || ny >= BOARD_ROWS) continue;
+      const nKey = `${nx},${ny}`;
+      if (darkSet.has(nKey) || blockedSet.has(nKey)) continue;
+      const nRoom = getRoomAt(nx, ny);
+      if (nRoom === myRoom) continue;
+      if (doorEdgeSet.has(`${gx},${gy},${d.edge}`) || doorEdgeSet.has(`${nx},${ny},${d.opp}`)) continue;
+      validHere.push({ x: gx, y: gy, edge: d.edge, neighborRoom: nRoom, score: nRoom === 'CORRIDOR' ? 100 : 60 });
+    }
+
+    if (validHere.length > 0) {
+      validHere.sort((a, b) => b.score - a.score);
+      return validHere[0];
+    }
+
+    // Si hizo clic en medio de una sala, ajustamos automáticamente al muro válido más táctico de esa sala
+    if (myRoom !== 'CORRIDOR') {
+      const roomDoor = findValidDoorEdgeForRoom(myRoom);
+      if (roomDoor) return roomDoor;
+    }
+
+    // Fallback seguro hacia el interior del tablero (nunca hacia el borde exterior)
+    const safeEdge = gy === 0 ? 'S' : gy === BOARD_ROWS - 1 ? 'N' : gx === 0 ? 'E' : gx === BOARD_COLS - 1 ? 'W' : 'N';
+    return { x: gx, y: gy, edge: safeEdge, neighborRoom: 'CORRIDOR' };
+  };
+
+  // Lista de salas candidatas para instalar una Guarida (prioriza salas completamente vacías con muro de acceso válido)
+  const getLairCandidateRooms = () => {
+    const { darkSet, occupiedSet } = getBoardOccupancySets();
+    return HQ_ROOMS.filter((r) => {
+      if (r.id === currentMap.startRoom) return false;
+      const cells = getRoomCells(r);
+      const activeCells = cells.filter((c) => !darkSet.has(`${c.x},${c.y}`));
+      if (activeCells.length < 4) return false;
+      return Boolean(findValidDoorEdgeForRoom(r.id));
+    })
+      .map((r) => {
+        const cells = getRoomCells(r);
+        const freeCells = cells.filter((c) => !darkSet.has(`${c.x},${c.y}`) && !occupiedSet.has(`${c.x},${c.y}`));
+        const hasNativeItems = (allMapItems || []).some(
+          (it) => getRoomAt(it.x, it.y) === r.id && it.type !== 'door' && it.type !== 'secret_door'
+        );
+        const hasDmTokens = dmPlacedTokens.some((tk) => tk.roomId === r.id);
+        const isEmpty = !hasNativeItems && !hasDmTokens;
+        return {
+          id: r.id,
+          name: r.name,
+          isEmpty,
+          freeCount: freeCells.length,
+          totalCount: cells.length,
+        };
+      })
+      .sort((a, b) => {
+        if (a.isEmpty !== b.isEmpty) return a.isEmpty ? -1 : 1;
+        return b.freeCount - a.freeCount;
+      });
+  };
+
+  // Instala automáticamente una Guarida completa en la sala elegida: Puerta Secreta válida + Mobiliario + Monstruos clicables + Objetivo de Recompensa
+  const deployLairInRoom = (roomId, lairEvent) => {
+    if (!roomId || !lairEvent?.lairSetup) return;
+    const room = getRoomObj(roomId);
+    if (!room) return;
+    const doorSpot = findValidDoorEdgeForRoom(roomId);
+    if (!doorSpot) {
+      showToast?.(`⚠️ La sala ${roomId} no tiene un muro transitable válido para puerta. Elige otra sala.`);
+      return;
+    }
+
+    const { darkSet, occupiedSet } = getBoardOccupancySets();
+    const localUsed = new Set(occupiedSet);
+    // Reservar la casilla justo dentro de la puerta para que los héroes puedan entrar sin bloqueo
+    localUsed.add(`${doorSpot.x},${doorSpot.y}`);
+
+    const roomCells = getRoomCells(room).filter((c) => !darkSet.has(`${c.x},${c.y}`));
+    const roomCellSet = new Set(roomCells.map((c) => `${c.x},${c.y}`));
+    const lairGroupId = `lair-${Date.now()}`;
+    const newTokens = [];
+
+    const lairQuestData = {
+      icon: lairEvent.icon || '🏆',
+      title: `${lairEvent.title} (Sala ${roomId})`,
+      sourceLabel: `🏰 Guarida Activa en Sala ${roomId}`,
+      narrative: lairEvent.lairSetup.arrivalNarrative || lairEvent.narrative,
+      goldDelta: lairEvent.goldDelta || 0,
+      fameDelta: lairEvent.fameDelta || 0,
+      items: lairEvent.items || [],
+      materials: lairEvent.materials || [],
+      isLairReward: true,
+      lairGroupId,
+      roomId,
+    };
+
+    // 1. Puerta Secreta (o puerta pedida) en muro tácticamente válido
+    const doorUid = `${lairGroupId}-door`;
+    newTokens.push({
+      uid: doorUid,
+      x: doorSpot.x,
+      y: doorSpot.y,
+      edge: doorSpot.edge,
+      roomId,
+      kind: lairEvent.lairSetup.doorType || 'secret_door',
+      type: lairEvent.lairSetup.doorType || 'secret_door',
+      icon: '🚪',
+      label: lairEvent.lairSetup.doorLabel || `Puerta Secreta (${lairEvent.title})`,
+      lairGroupId,
+      questData: { ...lairQuestData, tokenUid: doorUid },
+    });
+
+    // Helper para reservar espacio de w × h dentro de la sala
+    const claimRect = (w, h) => {
+      for (const c of roomCells) {
+        let fits = true;
+        for (let dx = 0; dx < w; dx += 1) {
+          for (let dy = 0; dy < h; dy += 1) {
+            const k = `${c.x + dx},${c.y + dy}`;
+            if (!roomCellSet.has(k) || localUsed.has(k)) {
+              fits = false;
+              break;
+            }
+          }
+          if (!fits) break;
+        }
+        if (fits) {
+          for (let dx = 0; dx < w; dx += 1) {
+            for (let dy = 0; dy < h; dy += 1) {
+              localUsed.add(`${c.x + dx},${c.y + dy}`);
+            }
+          }
+          return { x: c.x, y: c.y, w, h };
+        }
+      }
+      return null;
+    };
+
+    // 2. Mobiliario / Aditamentos temáticos de la guarida
+    (lairEvent.lairSetup.furniture || []).forEach((f, idx) => {
+      const pInfo = PIECE_TYPES[f.type];
+      const defW = pInfo?.defaultW || 1;
+      const defH = pInfo?.defaultH || 1;
+      const spot = claimRect(defW, defH) || claimRect(defH, defW) || claimRect(1, 1);
+      if (spot) {
+        newTokens.push({
+          uid: `${lairGroupId}-furn-${idx}`,
+          x: spot.x,
+          y: spot.y,
+          w: spot.w,
+          h: spot.h,
+          roomId,
+          kind: 'furniture',
+          type: f.type,
+          shortCode: pInfo?.code || 'OBJ',
+          icon: '🪑',
+          label: f.label || pInfo?.label || 'Mobiliario de Guarida',
+          lairGroupId,
+        });
+      }
+    });
+
+    // 3. Monstruos de la guarida (100% interactivos con ficha completa)
+    let firstMonsterUid = null;
+    (lairEvent.lairSetup.monsters || []).forEach((mSpec, idx) => {
+      const spot = claimRect(1, 1);
+      if (spot) {
+        const mUid = `${lairGroupId}-mon-${idx}`;
+        if (!firstMonsterUid) firstMonsterUid = mUid;
+        newTokens.push({
+          uid: mUid,
+          x: spot.x,
+          y: spot.y,
+          roomId,
+          kind: 'monster',
+          type: mSpec.type || 'orc',
+          monsterId: mSpec.monsterId || PIECE_TYPES[mSpec.type]?.monsterId || 'orco',
+          isBoss: Boolean(mSpec.isBoss),
+          icon: mSpec.isBoss ? '👑' : '👹',
+          label: mSpec.label || 'Guardián de Guarida',
+          lairGroupId,
+        });
+      }
+    });
+
+    // 4. Marcador de Recompensa / Resolución de Guarida dentro de la sala
+    const rewardSpot = claimRect(1, 1) || { x: doorSpot.x, y: doorSpot.y };
+    const rewardUid = `${lairGroupId}-reward`;
+    newTokens.push({
+      uid: rewardUid,
+      x: rewardSpot.x,
+      y: rewardSpot.y,
+      roomId,
+      kind: 'npc_quest',
+      type: 'npc',
+      icon: '🏆',
+      label: `Recompensa: ${lairEvent.title}`,
+      lairGroupId,
+      questData: { ...lairQuestData, tokenUid: rewardUid },
+    });
+
+    setDmPlacedTokens((prev) => [...prev, ...newTokens]);
+    setSelectedRoomId(roomId);
+    if (firstMonsterUid) {
+      setSelectedMonsterKey(`dm:${firstMonsterUid}`);
+    }
+    setV7EventModal(null);
+    showToast?.(
+      `🏰 ¡Guarida instalada en Sala ${roomId}! Puerta Secreta (${doorSpot.edge}), mobiliario, monstruos con ficha completa y cofre de recompensa listos.`
+    );
   };
 
   // Encuentra una casilla interior LIBRE dentro de una sala REAL activa del mapa actual (nunca en muros ni zonas oscuras)
@@ -822,9 +1133,27 @@ export default function TacticalBoard({
       const roomPlaced = placeObjectiveInRealRoom(base.spawnMapObjective);
       showToast?.(`📍 Objetivo marcado en el tablero: Sala ${roomPlaced} (haz clic al llegar).`);
     }
-    // 3. Si el evento era un marcador del tablero ya completado, retirarlo al cobrarlo
-    if (v7EventModal.tokenUid) {
-      setDmPlacedTokens((prev) => prev.filter((t) => t.uid !== v7EventModal.tokenUid));
+    // 3. Si el evento era un marcador del tablero ya completado, retirarlo (o desactivar cobro duplicado en Guaridas/Puertas)
+    if (v7EventModal.isLairReward && v7EventModal.lairGroupId) {
+      setDmPlacedTokens((prev) =>
+        prev
+          .filter((t) => !(t.lairGroupId === v7EventModal.lairGroupId && t.kind === 'npc_quest'))
+          .map((t) =>
+            t.lairGroupId === v7EventModal.lairGroupId && (t.kind === 'secret_door' || t.kind === 'door')
+              ? { ...t, questData: undefined, label: `${t.label} (Completada)` }
+              : t
+          )
+      );
+    } else if (v7EventModal.tokenUid) {
+      setDmPlacedTokens((prev) =>
+        prev
+          .map((t) =>
+            t.uid === v7EventModal.tokenUid && (t.kind === 'secret_door' || t.kind === 'door')
+              ? { ...t, questData: undefined, label: `${t.label} (Resuelta)` }
+              : t
+          )
+          .filter((t) => !(t.uid === v7EventModal.tokenUid && t.kind !== 'secret_door' && t.kind !== 'door'))
+      );
     }
     // 4. Enviar al celular SOLO si hay cambios reales (oro, objetos, PC/PM, fama, materiales o estado)
     if (onDispatchHeroEvent && hasHeroPayload(base)) {
@@ -1433,9 +1762,43 @@ export default function TacticalBoard({
     [heroes, roomItems, roomMonstersScaled, selectedRoomId]
   );
 
-  // Monstruo actualmente seleccionado al hacer clic en el tablero
+  // Monstruo actualmente seleccionado al hacer clic en el tablero (incluye monstruos nativos Y monstruos invocados por eventos/guaridas)
   const selectedMonsterObj = useMemo(() => {
     if (!selectedMonsterKey) return null;
+
+    // 1. Monstruo invocado por Evento / Giro Épico / Tesoro / Guarida (dm:<uid>)
+    if (selectedMonsterKey.startsWith('dm:')) {
+      const dmUid = selectedMonsterKey.slice(3);
+      const tk = dmPlacedTokens.find((t) => t.uid === dmUid && t.kind === 'monster');
+      if (!tk) return null;
+      const pieceInfo = PIECE_TYPES[tk.type] || PIECE_TYPES.orc;
+      const resolvedMonsterId = tk.monsterId || pieceInfo.monsterId || 'orco';
+      const base = MONSTERS.find((m) => m.id === resolvedMonsterId) || MONSTERS[1];
+      const isBossFlag = Boolean(
+        tk.isBoss || pieceInfo.isBoss || String(tk.label || '').toLowerCase().includes('jefe')
+      );
+      const scaled = scaleMonster(base, partyLevel, 4, isBossFlag, false, isSurvivalMode);
+      const currentPC =
+        quickHP[selectedMonsterKey] !== undefined ? quickHP[selectedMonsterKey] : scaled.scaledPC;
+      return {
+        key: selectedMonsterKey,
+        isDmSpawned: true,
+        dmTokenUid: tk.uid,
+        label: tk.label,
+        item: {
+          x: tk.x,
+          y: tk.y,
+          type: tk.type,
+          note: tk.label,
+          coord: coordLabel(tk.x, tk.y),
+          info: { ...pieceInfo, monsterId: resolvedMonsterId, isBoss: isBossFlag },
+        },
+        scaled,
+        currentPC,
+      };
+    }
+
+    // 2. Monstruo nativo del mapa
     const foundItem = allMapItems.find(
       (it) => PIECE_TYPES[it.type]?.monsterId && getMonsterKey(it) === selectedMonsterKey
     );
@@ -1448,11 +1811,12 @@ export default function TacticalBoard({
       quickHP[selectedMonsterKey] !== undefined ? quickHP[selectedMonsterKey] : scaled.scaledPC;
     return {
       key: selectedMonsterKey,
+      isDmSpawned: false,
       item: { ...foundItem, coord: coordLabel(foundItem.x, foundItem.y), info },
       scaled,
       currentPC,
     };
-  }, [selectedMonsterKey, allMapItems, partyLevel, isSurvivalMode, quickHP]);
+  }, [selectedMonsterKey, allMapItems, dmPlacedTokens, partyLevel, isSurvivalMode, quickHP]);
 
   // Trampa actualmente seleccionada al hacer clic en ▲ ! en el tablero
   const selectedTrapObj = useMemo(() => {
@@ -2279,35 +2643,93 @@ export default function TacticalBoard({
                   className="cursor-pointer"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (tk.kind === 'npc_quest' && tk.questData) {
-                      setV7HeroTarget(heroes[0]?.id || 'ALL');
-                      setV7EventModal({ ...tk.questData, tokenUid: tk.uid, modalKind: 'event' });
+                    // 1. Monstruo invocado -> Abrir FICHA COMPLETA de combate igual que cualquier monstruo del mapa
+                    if (tk.kind === 'monster') {
+                      setSelectedMonsterKey(`dm:${tk.uid}`);
+                      setSelectedTrapKey(null);
                       return;
                     }
+                    // 2. Objetivo, NPC, Puerta Secreta de misión o Recompensa de Guarida -> Abrir narrativa interactiva + resolución
+                    if (tk.questData) {
+                      setV7HeroTarget(heroes[0]?.id || 'ALL');
+                      setV7EventModal({
+                        ...tk.questData,
+                        tokenUid: tk.uid,
+                        isBoardPlacedMission: true,
+                        modalKind: tk.questData.isLairReward ? 'lair' : 'event',
+                      });
+                      return;
+                    }
+                    // 3. Mobiliario u otro marcador decorativo del DM
                     setV7EventModal({
-                      icon: tk.icon || (tk.kind === 'secret_door' ? '🚪' : tk.kind === 'trap' ? '⚠️' : '👹'),
+                      icon: tk.icon || (tk.kind === 'furniture' ? '🪑' : tk.kind === 'secret_door' ? '🚪' : tk.kind === 'trap' ? '⚠️' : '📍'),
                       title: tk.label,
-                      sourceLabel: tk.roomId ? `Marcador en Sala ${tk.roomId}` : 'Marcador del DM en Tablero',
-                      narrative: `Elemento colocado en el tablero (${tk.label}). Puedes dejarlo en el mapa o retirarlo cuando se resuelva.`,
+                      sourceLabel: tk.roomId ? `Elemento en Sala ${tk.roomId}` : 'Elemento del DM en Tablero',
+                      narrative:
+                        tk.kind === 'furniture'
+                          ? `Mobiliario/aditamento colocado en la sala (${tk.label}). Los héroes pueden registrarlo al acercarse.`
+                          : `Elemento colocado en el tablero (${tk.label}). Puedes mantenerlo o retirarlo cuando se resuelva.`,
                       tokenUid: tk.uid,
                       isBoardTokenInfo: true,
                       modalKind: 'event',
                     });
                   }}
                 >
-                  <title>{tk.label} (Clic para ver opciones)</title>
+                  <title>{tk.label} (Clic para inspeccionar)</title>
                   {tk.kind === 'trap' ? (
                     <TrapSVG type={tk.type} px={px} py={py} cell={CELL} />
-                  ) : tk.kind === 'secret_door' ? (
-                    <DoorSVG type="secret_door" px={px} py={py} cell={CELL} edge="N" />
-                  ) : tk.kind === 'npc_quest' ? (
+                  ) : tk.kind === 'secret_door' || tk.kind === 'door' ? (
+                    <DoorSVG type={tk.type || 'secret_door'} px={px} py={py} cell={CELL} edge={tk.edge || 'N'} />
+                  ) : tk.kind === 'furniture' ? (
+                    <FurnitureSVG
+                      type={tk.type}
+                      px={px}
+                      py={py}
+                      w={(tk.w || 1) * CELL}
+                      h={(tk.h || 1) * CELL}
+                      label={tk.shortCode || ''}
+                    />
+                  ) : tk.kind === 'npc_quest' || tk.kind === 'npc' ? (
                     <g>
                       <circle cx={px + CELL / 2} cy={py + CELL / 2} r={CELL * 0.44} fill="#b45309" stroke="#fde047" strokeWidth="2.2" />
                       <text x={px + CELL / 2} y={py + CELL / 2 + 4.5} textAnchor="middle" fontSize="13">{tk.icon || '📜'}</text>
                     </g>
-                  ) : (
-                    <MonsterIconSVG type={tk.type} px={px} py={py} cell={CELL} info={{ isBoss: tk.label.includes('Jefe') }} />
-                  )}
+                  ) : (() => {
+                    const dmKey = `dm:${tk.uid}`;
+                    const dmHp = quickHP[dmKey];
+                    const isDead = dmHp !== undefined && dmHp <= 0;
+                    const isSel = selectedMonsterKey === dmKey;
+                    return (
+                      <g opacity={isDead ? 0.35 : 1}>
+                        {isSel && (
+                          <circle
+                            cx={px + CELL / 2}
+                            cy={py + CELL / 2}
+                            r={CELL * 0.52}
+                            fill="none"
+                            stroke="#fbbf24"
+                            strokeWidth="2.5"
+                            strokeDasharray="4,2"
+                          />
+                        )}
+                        <MonsterIconSVG
+                          type={tk.type}
+                          px={px}
+                          py={py}
+                          cell={CELL}
+                          info={{ isBoss: Boolean(tk.isBoss || String(tk.label || '').toLowerCase().includes('jefe')) }}
+                        />
+                        {dmHp !== undefined && (
+                          <g>
+                            <rect x={px + CELL - 14} y={py + 1} width="13" height="11" rx="3" fill={isDead ? '#44403c' : '#991b1b'} stroke="#fef08a" strokeWidth="0.8" />
+                            <text x={px + CELL - 7.5} y={py + 9} textAnchor="middle" fontSize="8" fontWeight="900" fill="#fff">
+                              {dmHp}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })()}
                 </g>
               );
             })}
@@ -2332,11 +2754,49 @@ export default function TacticalBoard({
                   const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
                   const gx = Math.max(0, Math.min(BOARD_COLS - 1, Math.floor((loc.x - MARGIN_LEFT) / CELL)));
                   const gy = Math.max(0, Math.min(BOARD_ROWS - 1, Math.floor((loc.y - MARGIN_TOP) / CELL)));
-                  setDmPlacedTokens((prev) => [
-                    ...prev,
-                    { uid: `dm-${Date.now()}`, x: gx, y: gy, ...pendingBoardPlacement },
-                  ]);
-                  showToast?.(`📍 Colocado "${pendingBoardPlacement.label}" en (${gx + 1}, ${gy + 1}).`);
+                  const newUid = `dm-${Date.now()}`;
+                  const targetRoomId = getRoomAt(gx, gy);
+
+                  if (pendingBoardPlacement.kind === 'secret_door' || pendingBoardPlacement.kind === 'door') {
+                    const doorPos = computeBestDoorEdgeAtCell(gx, gy);
+                    const doorRoom = getRoomAt(doorPos.x, doorPos.y);
+                    const tokenObj = {
+                      uid: newUid,
+                      ...pendingBoardPlacement,
+                      x: doorPos.x,
+                      y: doorPos.y,
+                      edge: doorPos.edge,
+                      roomId: doorRoom !== 'CORRIDOR' ? doorRoom : doorPos.neighborRoom,
+                      questData: pendingBoardPlacement.questData
+                        ? { ...pendingBoardPlacement.questData, tokenUid: newUid }
+                        : undefined,
+                    };
+                    setDmPlacedTokens((prev) => [...prev, tokenObj]);
+                    showToast?.(
+                      `🚪 Puerta colocada tácticamente en muro válido (${doorPos.x + 1}, ${doorPos.y + 1} · borde ${doorPos.edge}). Haz clic en ella cuando lleguen los héroes.`
+                    );
+                    setPendingBoardPlacement(null);
+                    return;
+                  }
+
+                  const tokenObj = {
+                    uid: newUid,
+                    ...pendingBoardPlacement,
+                    x: gx,
+                    y: gy,
+                    roomId: targetRoomId !== 'CORRIDOR' ? targetRoomId : undefined,
+                    questData: pendingBoardPlacement.questData
+                      ? { ...pendingBoardPlacement.questData, tokenUid: newUid }
+                      : undefined,
+                  };
+                  setDmPlacedTokens((prev) => [...prev, tokenObj]);
+                  if (tokenObj.kind === 'monster') {
+                    setSelectedMonsterKey(`dm:${newUid}`);
+                    setSelectedTrapKey(null);
+                    showToast?.(`👹 "${tokenObj.label}" colocado en (${gx + 1}, ${gy + 1}) — Ficha de combate abierta.`);
+                  } else {
+                    showToast?.(`📍 Colocado "${tokenObj.label}" en (${gx + 1}, ${gy + 1}). Haz clic al llegar para resolverlo.`);
+                  }
                   setPendingBoardPlacement(null);
                 }}
               />
@@ -2575,12 +3035,28 @@ export default function TacticalBoard({
                     {selectedMonsterObj.scaled.family} · Escalado a Nv.{partyLevel}
                   </div>
                 </div>
-                <button
-                  onClick={() => setSelectedMonsterKey(null)}
-                  className="text-xs px-2 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-stone-300 font-bold cursor-pointer"
-                >
-                  ✕
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {selectedMonsterObj.isDmSpawned && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmPlacedTokens((prev) => prev.filter((t) => t.uid !== selectedMonsterObj.dmTokenUid));
+                        setSelectedMonsterKey(null);
+                        showToast?.('🗑️ Criatura retirada del tablero.');
+                      }}
+                      className="text-[11px] px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-800 border border-rose-700/70 text-rose-200 font-bold cursor-pointer"
+                      title="Quitar esta criatura invocada del tablero"
+                    >
+                      🗑️ Retirar
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setSelectedMonsterKey(null)}
+                    className="text-xs px-2 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-stone-300 font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-5 gap-1.5 text-center text-xs">
@@ -4654,6 +5130,78 @@ export default function TacticalBoard({
                 </div>
               )}
 
+              {/* Selector de Sala Vacía para GUARIDAS (Máx. 1 por reto — instala puerta válida + muebles + monstruos + recompensa) */}
+              {v7EventModal.lairSetup && !v7EventModal.isBoardPlacedMission && (() => {
+                const candidateRooms = getLairCandidateRooms();
+                const activeRoomId =
+                  candidateRooms.some((r) => r.id === selectedLairRoomId)
+                    ? selectedLairRoomId
+                    : candidateRooms[0]?.id || '';
+                return (
+                  <div className="p-4 rounded-2xl bg-purple-950/45 border-2 border-purple-500/70 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-black uppercase tracking-widest text-purple-300">
+                          🏰 Instalación Automática de Guarida en Sala Vacía
+                        </div>
+                        <div className="text-xs text-slate-200 mt-0.5">
+                          Elige la sala del tablero: se colocarán automáticamente la <strong>Puerta Secreta en un muro transitable</strong>, el <strong>mobiliario</strong>, los <strong>monstruos clicables</strong> y el <strong>cofre de recompensa</strong>.
+                        </div>
+                      </div>
+                    </div>
+
+                    {candidateRooms.length > 0 ? (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-36 overflow-y-auto pr-1">
+                          {candidateRooms.slice(0, 12).map((rm) => {
+                            const isSelected = rm.id === activeRoomId;
+                            return (
+                              <button
+                                key={rm.id}
+                                type="button"
+                                onClick={() => setSelectedLairRoomId(rm.id)}
+                                className={`px-2.5 py-2 rounded-xl text-left border text-xs cursor-pointer transition ${
+                                  isSelected
+                                    ? 'bg-amber-500 text-slate-950 border-amber-300 font-black shadow'
+                                    : 'bg-slate-950/80 text-slate-200 border-slate-700 hover:border-purple-400'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-black">Sala {rm.id}</span>
+                                  {rm.isEmpty && (
+                                    <span
+                                      className={`text-[9px] px-1.5 py-0.5 rounded font-black ${
+                                        isSelected ? 'bg-emerald-900 text-emerald-200' : 'bg-emerald-950 text-emerald-300'
+                                      }`}
+                                    >
+                                      Vacía
+                                    </span>
+                                  )}
+                                </div>
+                                <div className={`text-[10px] truncate ${isSelected ? 'text-slate-900' : 'text-slate-400'}`}>
+                                  {rm.freeCount} casillas libres
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deployLairInRoom(activeRoomId, v7EventModal)}
+                          className="w-full py-3 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-sm cursor-pointer shadow-lg"
+                        >
+                          🏰 Instalar Guarida Completa en Sala {activeRoomId}
+                        </button>
+                      </>
+                    ) : (
+                      <div className="text-xs text-amber-200">
+                        No se detectaron salas vacías libres en este mapa; puedes colocar la Puerta Secreta manualmente abajo.
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Botones Principales Limpios */}
               <div className="space-y-2.5 pt-1">
                 {v7EventModal.isBoardTokenInfo ? (
@@ -4683,7 +5231,7 @@ export default function TacticalBoard({
                       onClick={() => dispatchV7Outcome(v7EventModal.successOutcome, false)}
                       className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm cursor-pointer shadow"
                     >
-                      ✅ Superaron
+                      ✅ ¡La Superaron!
                     </button>
                     {v7EventModal.failOutcome && (
                       <button
@@ -4695,6 +5243,29 @@ export default function TacticalBoard({
                       </button>
                     )}
                   </div>
+                ) : v7EventModal.isBoardPlacedMission ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => dispatchV7Outcome(v7EventModal, false)}
+                      className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm cursor-pointer shadow"
+                    >
+                      ✅ ¡Completada! Entregar Recompensa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (v7EventModal.tokenUid) {
+                          setDmPlacedTokens((prev) => prev.filter((t) => t.uid !== v7EventModal.tokenUid));
+                        }
+                        showToast?.('Marcador cerrado sin recompensa.');
+                        setV7EventModal(null);
+                      }}
+                      className="w-full py-3 px-4 rounded-xl bg-rose-800 hover:bg-rose-700 text-white font-black text-sm cursor-pointer"
+                    >
+                      ❌ No la superaron / Cerrar
+                    </button>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -4705,13 +5276,50 @@ export default function TacticalBoard({
                   </button>
                 )}
 
-                {!v7EventModal.isBoardTokenInfo && (
+                {v7EventModal.isBoardPlacedMission && v7EventModal.tokenUid && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDmPlacedTokens((prev) => prev.filter((t) => t.uid !== v7EventModal.tokenUid));
+                      setV7EventModal(null);
+                    }}
+                    className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 text-xs font-bold cursor-pointer"
+                  >
+                    🗑️ Quitar marcador del tablero (aún no resuelto)
+                  </button>
+                )}
+
+                {!v7EventModal.isBoardTokenInfo && !v7EventModal.isBoardPlacedMission && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {v7EventModal.boardSpawn && (
+                    {v7EventModal.boardSpawn && !v7EventModal.lairSetup && (
                       <button
                         type="button"
                         onClick={() => {
-                          setPendingBoardPlacement(v7EventModal.boardSpawn);
+                          const spawn = v7EventModal.boardSpawn;
+                          const attachedQuestData =
+                            spawn.kind === 'monster'
+                              ? undefined
+                              : {
+                                  icon: v7EventModal.icon || '📍',
+                                  title: v7EventModal.title,
+                                  sourceLabel: `📍 Encuentro en Tablero · ${spawn.label}`,
+                                  narrative:
+                                    v7EventModal.arrivalNarrative ||
+                                    `Al llegar los aventureros a "${spawn.label}": ${v7EventModal.narrative}`,
+                                  d20Check: v7EventModal.d20Check,
+                                  successOutcome: v7EventModal.successOutcome,
+                                  failOutcome: v7EventModal.failOutcome,
+                                  goldDelta: v7EventModal.goldDelta,
+                                  pcDelta: v7EventModal.pcDelta,
+                                  pmDelta: v7EventModal.pmDelta,
+                                  fameDelta: v7EventModal.fameDelta,
+                                  items: v7EventModal.items,
+                                  materials: v7EventModal.materials,
+                                };
+                          setPendingBoardPlacement({
+                            ...spawn,
+                            questData: attachedQuestData,
+                          });
                           setV7EventModal(null);
                         }}
                         className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer"
@@ -4727,7 +5335,7 @@ export default function TacticalBoard({
                           else openV7RandomFrom(v7EventModal.category, v7EventModal.sourceLabel, v7EventModal.modalKind);
                         }}
                         className={`w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-200 font-bold text-xs cursor-pointer ${
-                          !v7EventModal.boardSpawn ? 'sm:col-span-2' : ''
+                          !v7EventModal.boardSpawn || v7EventModal.lairSetup ? 'sm:col-span-2' : ''
                         }`}
                       >
                         🎲 Sacar Otra Carta
