@@ -1,54 +1,55 @@
 import React from 'react';
 
 // ============================================================================
-// ICONOS OFICIALES DE TABLERO HEROQUEST (Paquete Open-Source HeroScribe GPL-2.0)
+// ICONOS MODERNOS HEROQUEST 2021 (Avalon Hill · HeroScribe Icon Pack By Banjo v1.6)
 // Orientaciones reales verificadas en píxeles:
-//   - tomb.png (56×91) y torture_rack.png (64×94) son NATIVAMENTE VERTICALES (2×3)
+//   - tomb.png (50×82) y torture_rack.png (54×92) son NATIVAMENTE VERTICALES (2×3)
 //   - El resto de muebles 3×2 y 3×1 son NATIVAMENTE HORIZONTALES
-//   - door.png (41×18) y secret_door.png (27×19) son HORIZONTALES sobre el muro
+//   - door.png (42×17) y secret_door.png (32×30) sobre el muro
 // ============================================================================
 
 const INK = '#3b1616';
+const ICON_VER = '?v=hq21';
 
 const NATIVE_VERTICAL = new Set(['tomb', 'torture_rack']);
 
 const FURNITURE_ICONS = {
-  table: '/hq-icons/table.png',
-  bookcase: '/hq-icons/bookcase.png',
-  cupboard: '/hq-icons/cupboard.png',
-  fireplace: '/hq-icons/fireplace.png',
-  weapon_rack: '/hq-icons/weapon_rack.png',
-  alchemy_bench: '/hq-icons/alchemy_bench.png',
-  sorcerer_table: '/hq-icons/sorcerer_table.png',
-  tomb: '/hq-icons/tomb.png',
-  torture_rack: '/hq-icons/torture_rack.png',
-  throne: '/hq-icons/throne.png',
-  chest: '/hq-icons/chest.png',
+  table: `/hq-icons/table.png${ICON_VER}`,
+  bookcase: `/hq-icons/bookcase.png${ICON_VER}`,
+  cupboard: `/hq-icons/cupboard.png${ICON_VER}`,
+  fireplace: `/hq-icons/fireplace.png${ICON_VER}`,
+  weapon_rack: `/hq-icons/weapon_rack.png${ICON_VER}`,
+  alchemy_bench: `/hq-icons/alchemy_bench.png${ICON_VER}`,
+  sorcerer_table: `/hq-icons/sorcerer_table.png${ICON_VER}`,
+  tomb: `/hq-icons/tomb.png${ICON_VER}`,
+  torture_rack: `/hq-icons/torture_rack.png${ICON_VER}`,
+  throne: `/hq-icons/throne.png${ICON_VER}`,
+  chest: `/hq-icons/chest.png${ICON_VER}`,
 };
 
 const MONSTER_ICONS = {
-  goblin: '/hq-icons/goblin.png',
-  orc: '/hq-icons/orc.png',
-  abomination: '/hq-icons/abomination.png',
-  skeleton: '/hq-icons/skeleton.png',
-  zombie: '/hq-icons/zombie.png',
-  mummy: '/hq-icons/mummy.png',
-  dread_warrior: '/hq-icons/dread_warrior.png',
-  gargoyle: '/hq-icons/gargoyle.png',
-  sorcerer: '/hq-icons/sorcerer.png',
-  npc: '/hq-icons/npc.png',
-  hero: '/hq-icons/hero.png',
+  goblin: `/hq-icons/goblin.png${ICON_VER}`,
+  orc: `/hq-icons/orc.png${ICON_VER}`,
+  abomination: `/hq-icons/abomination.png${ICON_VER}`,
+  skeleton: `/hq-icons/skeleton.png${ICON_VER}`,
+  zombie: `/hq-icons/zombie.png${ICON_VER}`,
+  mummy: `/hq-icons/mummy.png${ICON_VER}`,
+  dread_warrior: `/hq-icons/dread_warrior.png${ICON_VER}`,
+  gargoyle: `/hq-icons/gargoyle.png${ICON_VER}`,
+  sorcerer: `/hq-icons/sorcerer.png${ICON_VER}`,
+  npc: `/hq-icons/npc.png${ICON_VER}`,
+  hero: `/hq-icons/hero.png${ICON_VER}`,
 };
 
 const STRUCTURE_AND_TRAP_ICONS = {
-  stairs: '/hq-icons/stairs.png',
-  door: '/hq-icons/door.png',
-  secret_door: '/hq-icons/secret_door.png',
-  blocked: '/hq-icons/blocked.png',
-  blocked_double: '/hq-icons/blocked_double.png',
-  trap_pit: '/hq-icons/trap_pit.png',
-  trap_spear: '/hq-icons/trap_spear.png',
-  trap_falling_rock: '/hq-icons/trap_falling_rock.png',
+  stairs: `/hq-icons/stairs.png${ICON_VER}`,
+  door: `/hq-icons/door.png${ICON_VER}`,
+  secret_door: `/hq-icons/secret_door.png${ICON_VER}`,
+  blocked: `/hq-icons/blocked.png${ICON_VER}`,
+  blocked_double: `/hq-icons/blocked_double.png${ICON_VER}`,
+  trap_pit: `/hq-icons/trap_pit.png${ICON_VER}`,
+  trap_spear: `/hq-icons/trap_spear.png${ICON_VER}`,
+  trap_falling_rock: `/hq-icons/trap_falling_rock.png${ICON_VER}`,
 };
 
 export function getPieceIconSrc(type) {
@@ -106,7 +107,7 @@ export function StairsSVG({ px, py, w, h }) {
   return (
     <g>
       <image
-        href="/hq-icons/stairs.png"
+        href={STRUCTURE_AND_TRAP_ICONS.stairs}
         x={px + 0.5}
         y={py + 0.5}
         width={w - 1}
@@ -119,7 +120,7 @@ export function StairsSVG({ px, py, w, h }) {
 
 export function DoorSVG({ type, px, py, cell, edge = 'N' }) {
   const isSecret = type === 'secret_door';
-  const src = isSecret ? '/hq-icons/secret_door.png' : '/hq-icons/door.png';
+  const src = isSecret ? STRUCTURE_AND_TRAP_ICONS.secret_door : STRUCTURE_AND_TRAP_ICONS.door;
   const isHorizontal = edge === 'N' || edge === 'S';
   const cx = edge === 'W' ? px : edge === 'E' ? px + cell : px + cell / 2;
   const cy = edge === 'N' ? py : edge === 'S' ? py + cell : py + cell / 2;
@@ -154,7 +155,7 @@ export function DoorSVG({ type, px, py, cell, edge = 'N' }) {
 }
 
 export function BlockedWallSVG({ type, px, py, w, h }) {
-  const src = type === 'blocked_double' ? '/hq-icons/blocked_double.png' : '/hq-icons/blocked.png';
+  const src = type === 'blocked_double' ? STRUCTURE_AND_TRAP_ICONS.blocked_double : STRUCTURE_AND_TRAP_ICONS.blocked;
   return (
     <SmartOrientedImage
       type={type}
@@ -174,10 +175,10 @@ export function BlockedWallSVG({ type, px, py, w, h }) {
 export function TrapSVG({ type, px, py, cell, isDisarmed, isSelected }) {
   const src =
     type === 'trap_pit'
-      ? '/hq-icons/trap_pit.png'
+      ? STRUCTURE_AND_TRAP_ICONS.trap_pit
       : type === 'trap_falling_rock'
-      ? '/hq-icons/trap_falling_rock.png'
-      : '/hq-icons/trap_spear.png';
+      ? STRUCTURE_AND_TRAP_ICONS.trap_falling_rock
+      : STRUCTURE_AND_TRAP_ICONS.trap_spear;
 
   return (
     <g opacity={isDisarmed ? 0.35 : 1}>
