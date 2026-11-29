@@ -5,6 +5,31 @@
 // pruebas D20 claras solo donde aplican, y colocación en tablero solo cuando
 // realmente aparece un Monstruo, NPC o Puerta Secreta.
 // ============================================================================
+import {
+  ABISMO_EXTRA_LAIRS_V76,
+  ABISMO_EXTRA_TREASURES_V76,
+  ABISMO_EXTRA_TWISTS_V76,
+  ABISMO_EXTRA_CLUES_V76,
+  ABISMO_EXTRA_BIOMES_V76,
+  ABISMO_EXTRA_HALLWAYS_V76,
+  ABISMO_EXTRA_ENCHANTMENTS_V76,
+  ABISMO_FURNITURE_ENCOUNTERS_V76,
+} from './abismoExpansionV76';
+
+export { ABISMO_EXTRA_ENCHANTMENTS_V76, ABISMO_FURNITURE_ENCOUNTERS_V76 };
+
+// Limpia cualquier anotación mecánica residual dentro de la narrativa para mantener el texto 100% inmersivo
+export function cleanNarrativeText(text = '') {
+  return String(text || '')
+    .replace(/GUARIDA OPCIONAL\s*\([^)]*\)\s*:\s*/gi, '')
+    .replace(/\((?:FUE|AGI|MEN|SUE)\s*CD\s*\d+[^)]*\)/gi, '')
+    .replace(/\((?:AT|DF|PC|PM)\s*\d+[^)]*\)/gi, '')
+    .replace(/\([+\-−]\d+\s*(?:PC|PM|MO|DC|Fama|XP)[^)]*\)/gi, '')
+    .replace(/\(Inmune al Aturdimiento[^)]*\)/gi, '')
+    .replace(/\(Respuesta del Puzzle:[^)]*\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 export const ABISMO_TREASURE_DECK_V7 = [
   // --- CARTAS POSITIVAS (ORO, JOYAS, POCIONES, PERGAMINOS, EQUIPO DETALLADO) ---
@@ -297,8 +322,9 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
 
   // --- EVENTOS DE GUARIDA OPCIONAL (MÁX. 1 POR RETO · ADAPTADOS A NUESTRO SISTEMA) ---
   {
-    id: 'lair7_troll', type: 'Guarida', icon: '👹', title: 'Guarida Opcional: El Cubil del Troll',
-    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): Elige una sala vacía del tablero para instalar automáticamente la Puerta Secreta, el mobiliario del cubil y al Troll de Obsidiana. Si los héroes abren la puerta y lo vencen, reclaman su botín.',
+    id: 'lair7_troll', type: 'Guarida', icon: '👹', title: 'Guarida: El Cubil del Troll',
+    narrative: 'Un olor nauseabundo a carne podrida y humedad brota desde unas grietas disimuladas en la mampostería. Al otro lado del muro se oyen gruñidos lentos y el crujir de huesos partidos.',
+    mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 140,
     fameDelta: 2,
     items: [{
@@ -313,7 +339,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     lairSetup: {
       doorType: 'secret_door',
       doorLabel: 'Puerta Secreta: Cubil del Troll',
-      arrivalNarrative: 'Al deslizar la pared secreta, un hedor fétido golpea a los aventureros. Entre restos de presas y un cofre manchado de sangre seca, un gigantesco Troll de Obsidiana (Inmune al Aturdimiento · regenera PC) se levanta rugiendo. ¡Abátanlo para reclamar la Sangre de Troll Purificada y 140 MO!',
+      arrivalNarrative: 'Al deslizar la pared secreta, un hedor fétido golpea a los aventureros. Entre restos de presas y un cofre manchado de sangre seca, un gigantesco Troll de Obsidiana se levanta rugiendo dispuesto a defender su cubil.',
       monsters: [
         { type: 'gargoyle', monsterId: 'troll', label: 'JEFE GUARIDA: Troll de Obsidiana', isBoss: true },
       ],
@@ -325,8 +351,9 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta de Guarida (Troll)' },
   },
   {
-    id: 'lair7_wight', type: 'Guarida', icon: '💀', title: 'Guarida Opcional: Cripta del Rey Tumulario',
-    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): Elige una sala vacía del tablero para instalar automáticamente la Puerta Secreta, el sarcófago real, al Rey Tumulario y sus 2 Esqueletos guardianes. Al derrotarlos pueden reclamar su espada rúnica.',
+    id: 'lair7_wight', type: 'Guarida', icon: '💀', title: 'Guarida: Cripta del Rey Tumulario',
+    narrative: 'Escarcha azulada bordea el contorno casi invisible de una losa sellada en el muro. Tras la piedra resuena el roce metálico de hojas antiguas despertando en la oscuridad.',
+    mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 120,
     fameDelta: 2,
     items: [{
@@ -343,7 +370,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     lairSetup: {
       doorType: 'secret_door',
       doorLabel: 'Puerta Secreta: Cripta del Rey Tumulario',
-      arrivalNarrative: 'La losa oculta cede revelando una cripta sepulcral cubierta de escarcha. Dos Esqueletos alzan sus guadañas frente a un antiguo sarcófago mientras el Rey Tumulario (Inmune al Aturdimiento) desenvaina su hoja helada. ¡Derroten a los guardianes para reclamar la Espada Tumularia de Escarcha y 120 MO!',
+      arrivalNarrative: 'La losa oculta cede revelando una cripta sepulcral cubierta de escarcha. Dos Esqueletos alzan sus guadañas frente a un antiguo sarcófago mientras el Rey Tumulario desenvaina su hoja helada.',
       monsters: [
         { type: 'dread_warrior', monsterId: 'guerrero_terror', label: 'JEFE GUARIDA: Rey Tumulario', isBoss: true },
         { type: 'skeleton', monsterId: 'esqueleto', label: 'Esqueleto Guardián', isBoss: false },
@@ -357,8 +384,9 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     boardSpawn: { kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta de Guarida (Tumulario)' },
   },
   {
-    id: 'lair7_spider', type: 'Guarida', icon: '🕷️', title: 'Guarida Opcional: Nido de la Araña Madre',
-    narrative: 'GUARIDA OPCIONAL (Máx. 1 por reto): Elige una sala vacía del tablero para instalar automáticamente la Puerta Secreta, los restos del nido y a la Araña Madre. Al limpiar el nido obtienen su capa de seda.',
+    id: 'lair7_spider', type: 'Guarida', icon: '🕷️', title: 'Guarida: Nido de la Araña Madre',
+    narrative: 'Hilos de seda gruesa como cuerdas salen por las junturas de una pared falsa. Un chasquido múltiple de mandíbulas y patas quitinosas resuena en la penumbra al otro lado.',
+    mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 110,
     fameDelta: 1,
     items: [{
@@ -375,7 +403,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     lairSetup: {
       doorType: 'secret_door',
       doorLabel: 'Puerta Secreta: Nido de la Araña Madre',
-      arrivalNarrative: 'Al abrir el paso secreto, gruesas telarañas cuelgan del techo. La monstruosa Araña Madre (Inmune al Aturdimiento · Veneno) desciende siseando junto a una cría arácnida para defender un capullo reluciente. ¡Limpien el nido para conseguir la Capa de Seda Arácnida y 110 MO!',
+      arrivalNarrative: 'Al abrir el paso secreto, gruesas telarañas cuelgan del techo. La monstruosa Araña Madre desciende siseando junto a una cría arácnida para defender un capullo reluciente.',
       monsters: [
         { type: 'abomination', monsterId: 'arana_gigante', label: 'JEFE GUARIDA: Araña Madre', isBoss: true },
         { type: 'goblin', monsterId: 'arana_gigante', label: 'Cría Arácnida', isBoss: false },
@@ -693,19 +721,20 @@ const PROC_TWIST_SEEDS = [
 export function drawUniqueProceduralCard(category, usedIdsSet = new Set(), lairUsed = false) {
   let pool = [];
   if (category === 'treasure') {
-    pool = ABISMO_TREASURE_DECK_V7;
+    pool = [...ABISMO_TREASURE_DECK_V7, ...ABISMO_EXTRA_TREASURES_V76];
   } else if (category === 'event_lair') {
+    const allEventsAndLairs = [...ABISMO_EVENTS_AND_LAIRS_V7, ...ABISMO_EXTRA_LAIRS_V76];
     pool = lairUsed
-      ? ABISMO_EVENTS_AND_LAIRS_V7.filter((e) => e.type !== 'Guarida')
-      : ABISMO_EVENTS_AND_LAIRS_V7;
+      ? allEventsAndLairs.filter((e) => e.type !== 'Guarida')
+      : allEventsAndLairs;
   } else if (category === 'hallway') {
-    pool = [...ABISMO_HALLWAY_EVENTS_V7, ...PROC_HALLWAY_SEEDS];
+    pool = [...ABISMO_HALLWAY_EVENTS_V7, ...PROC_HALLWAY_SEEDS, ...ABISMO_EXTRA_HALLWAYS_V76];
   } else if (category === 'biome') {
-    pool = [...ABISMO_BIOME_EVENTS_V7, ...PROC_BIOME_SEEDS];
+    pool = [...ABISMO_BIOME_EVENTS_V7, ...PROC_BIOME_SEEDS, ...ABISMO_EXTRA_BIOMES_V76];
   } else if (category === 'clue') {
-    pool = [...ABISMO_CLUE_EVENTS_V7, ...PROC_CLUE_SEEDS];
+    pool = [...ABISMO_CLUE_EVENTS_V7, ...PROC_CLUE_SEEDS, ...ABISMO_EXTRA_CLUES_V76];
   } else if (category === 'twist') {
-    pool = [...ABISMO_EPIC_TWISTS_V7, ...PROC_TWIST_SEEDS];
+    pool = [...ABISMO_EPIC_TWISTS_V7, ...PROC_TWIST_SEEDS, ...ABISMO_EXTRA_TWISTS_V76];
   }
 
   let available = pool.filter((item) => !usedIdsSet.has(item.id || item.title));

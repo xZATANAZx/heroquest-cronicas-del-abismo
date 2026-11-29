@@ -60,6 +60,9 @@ import {
   ABISMO_BIOME_EVENTS_V7,
   ABISMO_CLUE_EVENTS_V7,
   ABISMO_EPIC_TWISTS_V7,
+  ABISMO_EXTRA_ENCHANTMENTS_V76,
+  ABISMO_FURNITURE_ENCOUNTERS_V76,
+  cleanNarrativeText,
   drawUniqueProceduralCard,
 } from '../data/abismoEventsV7';
 import {
@@ -1460,6 +1463,29 @@ export default function TacticalBoard({
     if (pendingNextBonus) {
       fulfillPendingNextBonus(effectiveHeroId || heroes[0]?.id || 'ALL');
     }
+
+    // 1. Prioridad a encuentros ricos de mobiliario (acertijos, dilemas, retos DC e invocaciones reales de monstruos) sin repetir
+    const fLow = String(furnitureKey || '').toLowerCase();
+    const specialPool = ABISMO_FURNITURE_ENCOUNTERS_V76.filter((ev) => {
+      if (usedProceduralIdsRef.current.has(ev.id)) return false;
+      return (ev.furniture || []).some((fn) => {
+        const low = fn.toLowerCase();
+        return low === 'genérico' || fLow.includes(low) || low.includes(fLow);
+      });
+    });
+
+    if (specialPool.length > 0 && Math.random() < 0.72) {
+      const picked = specialPool[Math.floor(Math.random() * specialPool.length)];
+      usedProceduralIdsRef.current.add(picked.id);
+      setV7HeroTarget(effectiveHeroId || heroes[0]?.id || 'ALL');
+      setV7EventModal({
+        ...picked,
+        sourceLabel: `🪑 Registro de Mobiliario · ${furnitureKey}`,
+        modalKind: picked.boardSpawn ? 'trap' : 'treasure',
+      });
+      return;
+    }
+
     const pool = FURNITURE_DECK.filter(
       (c) => c.furniture === furnitureKey || c.furniture === 'Genérico'
     );
@@ -1837,16 +1863,40 @@ export default function TacticalBoard({
     return groups;
   }, [currentMap]);
 
-  // Elementos dentro de la habitación seleccionada (incluyendo monstruos y trampas invocadas por eventos)
+  // Elementos dentro de la habitación seleccionada (incluyendo muebles y monstruos colocados por Guaridas/Eventos)
   const roomItems = useMemo(() => {
-    return allMapItems
+    const nativeItems = allMapItems
       .filter((it) => getRoomAt(it.x, it.y) === selectedRoomId)
       .map((it) => ({
         ...it,
         coord: coordLabel(it.x, it.y),
         info: PIECE_TYPES[it.type],
       }));
-  }, [allMapItems, selectedRoomId]);
+
+    const dmRoomItems = dmPlacedTokens
+      .filter((tk) => (tk.kind === 'furniture' || tk.kind === 'monster') && (tk.roomId === selectedRoomId || getRoomAt(tk.x, tk.y) === selectedRoomId))
+      .map((tk) => {
+        const baseInfo = PIECE_TYPES[tk.type] || (tk.kind === 'furniture' ? PIECE_TYPES.chest : PIECE_TYPES.orc);
+        return {
+          x: tk.x,
+          y: tk.y,
+          w: tk.w || baseInfo?.defaultW || 1,
+          h: tk.h || baseInfo?.defaultH || 1,
+          type: tk.type,
+          note: tk.label,
+          dmTokenUid: tk.uid,
+          coord: coordLabel(tk.x, tk.y),
+          info: {
+            ...baseInfo,
+            label: tk.label || baseInfo?.label,
+            monsterId: tk.kind === 'monster' ? (tk.monsterId || baseInfo?.monsterId) : undefined,
+            isBoss: Boolean(tk.isBoss || baseInfo?.isBoss),
+          },
+        };
+      });
+
+    return [...nativeItems, ...dmRoomItems];
+  }, [allMapItems, dmPlacedTokens, selectedRoomId]);
 
   // Monstruos de la sala auto-escalados al nivel actual del grupo
   const roomMonstersScaled = useMemo(() => {
@@ -2990,17 +3040,25 @@ export default function TacticalBoard({
               <button
                 type="button"
                 onClick={() => {
-                  const enc = FQ_DUNGEON_ENCHANTMENTS[Math.floor(Math.random() * FQ_DUNGEON_ENCHANTMENTS.length)];
+                  const allEnchantments = [...FQ_DUNGEON_ENCHANTMENTS, ...ABISMO_EXTRA_ENCHANTMENTS_V76];
+                  let avail = allEnchantments.filter((e) => !usedProceduralIdsRef.current.has(`enc_${e.roll}`));
+                  if (avail.length === 0) {
+                    allEnchantments.forEach((e) => usedProceduralIdsRef.current.delete(`enc_${e.roll}`));
+                    avail = allEnchantments;
+                  }
+                  const enc = avail[Math.floor(Math.random() * avail.length)];
+                  usedProceduralIdsRef.current.add(`enc_${enc.roll}`);
                   setV7EventModal({
                     icon: '🌀',
-                    title: `Encantamiento de Mazmorra (${enc.roll}/20): ${enc.name}`,
-                    sourceLabel: '🌀 Encantamiento de Mazmorra (Activo todo el reto)',
-                    narrative: enc.text,
+                    title: `Encantamiento de Mazmorra: ${enc.name}`,
+                    sourceLabel: `🌀 Encantamiento #${enc.roll} de ${allEnchantments.length}`,
+                    narrative: `Las paredes de la fortaleza vibran con magia oscura. Un encantamiento de "${enc.name}" envuelve toda la mazmorra.`,
+                    mechanicNote: enc.text,
                     modalKind: 'event',
                   });
                 }}
                 className="px-2.5 py-1.5 rounded-lg bg-purple-800 hover:bg-purple-700 text-purple-100 font-black cursor-pointer"
-                title="Tira 1D20 en la tabla oficial de 20 Encantamientos de Mazmorra de FetenQuest"
+                title="Roba un Encantamiento de Mazmorra único (35 variaciones sin repetir)"
               >
                 🌀 Encantamiento
               </button>
@@ -5138,10 +5196,15 @@ export default function TacticalBoard({
           return parts.join(' · ');
         };
         const hasD20 = !!v7EventModal.d20Check && !!v7EventModal.successOutcome;
+        const hasCombatCheck = !!v7EventModal.combatCheck && !!v7EventModal.successOutcome;
+        const hasPuzzle = !!v7EventModal.puzzle && Array.isArray(v7EventModal.puzzle.options);
+        const hasChoices = Array.isArray(v7EventModal.choices) && v7EventModal.choices.length > 0;
         const anyPayload =
           hasHeroPayload(v7EventModal) ||
           hasHeroPayload(v7EventModal.successOutcome) ||
-          hasHeroPayload(v7EventModal.failOutcome);
+          hasHeroPayload(v7EventModal.failOutcome) ||
+          (hasChoices && v7EventModal.choices.some((c) => hasHeroPayload(c.outcome))) ||
+          (hasPuzzle && v7EventModal.puzzle.options.some((o) => hasHeroPayload(o.outcome)));
 
         return (
           <div
@@ -5171,17 +5234,32 @@ export default function TacticalBoard({
                 </button>
               </div>
 
-              {/* Narrativa GRANDE y muy legible para leer en voz alta */}
-              <div className="p-5 rounded-2xl bg-black/50 border border-amber-500/25 text-lg sm:text-xl text-amber-50 leading-relaxed">
-                {v7EventModal.narrative}
+              {/* Narrativa 100% PURA para leer en voz alta (SIN tiradas, CD ni stats mezclados) */}
+              <div className="p-5 rounded-2xl bg-black/50 border border-amber-500/25 space-y-1.5">
+                <div className="text-[10px] font-black uppercase tracking-widest text-amber-400/90">
+                  📖 Narrativa (Leer en voz alta)
+                </div>
+                <div className="text-lg sm:text-xl text-amber-50 leading-relaxed">
+                  {cleanNarrativeText(v7EventModal.narrative)}
+                </div>
               </div>
+
+              {/* Regla / Efecto Mecánico APARTE de la narrativa */}
+              {v7EventModal.mechanicNote && (
+                <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-sky-500/50 text-xs text-sky-100 leading-relaxed">
+                  <strong className="text-sky-300 uppercase tracking-wider text-[10px] block mb-1">
+                    📋 Regla / Efecto Mecánico
+                  </strong>
+                  {v7EventModal.mechanicNote}
+                </div>
+              )}
 
               {/* Prueba D20 destacada (solo si aplica) */}
               {v7EventModal.d20Check && (
                 <div className="p-3.5 rounded-2xl bg-indigo-950/75 border-2 border-indigo-400/80 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-[10px] font-black uppercase tracking-widest text-indigo-300">
-                      🎲 Tirada Requerida
+                      🎲 Tirada Requerida (D20)
                     </div>
                     <div className="text-base font-black text-white">
                       {v7EventModal.d20Check.skill} ({v7EventModal.d20Check.pillar})
@@ -5193,27 +5271,96 @@ export default function TacticalBoard({
                 </div>
               )}
 
+              {/* Reto de Dados de Combate (Alternativa dinámica a D20) */}
+              {hasCombatCheck && (
+                <div className="p-3.5 rounded-2xl bg-amber-950/60 border-2 border-amber-500/80 space-y-1">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                    ⚔️ Reto de Dados de Combate (HeroQuest)
+                  </div>
+                  <div className="text-sm font-black text-white">{v7EventModal.combatCheck.diceText}</div>
+                </div>
+              )}
+
+              {/* Puzzle / Acertijo Interactivo (Sin D20 — responde directo en pantalla) */}
+              {hasPuzzle && (
+                <div className="p-4 rounded-2xl bg-indigo-950/45 border-2 border-indigo-400/75 space-y-2.5">
+                  <div className="text-xs font-black uppercase tracking-wider text-indigo-300">
+                    🧩 {v7EventModal.puzzle.prompt}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {v7EventModal.puzzle.options.map((opt, oIdx) => (
+                      <button
+                        key={oIdx}
+                        type="button"
+                        onClick={() => {
+                          showToast?.(
+                            opt.correct
+                              ? `✅ ¡Acertijo resuelto!: ${opt.outcome?.narrative || ''}`
+                              : `❌ Respuesta incorrecta: ${opt.outcome?.narrative || ''}`
+                          );
+                          dispatchV7Outcome(opt.outcome || {}, !opt.correct);
+                        }}
+                        className="w-full text-left px-4 py-3 rounded-xl bg-slate-900/95 hover:bg-indigo-700 border border-indigo-500/50 text-sm font-bold text-white cursor-pointer transition"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Dilema / Decisiones Tácticas (Sin D20 — elige consecuencia directa) */}
+              {hasChoices && (
+                <div className="p-4 rounded-2xl bg-emerald-950/30 border-2 border-emerald-500/55 space-y-2.5">
+                  <div className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                    ⚖️ Decisión Táctica del Grupo
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {v7EventModal.choices.map((ch, cIdx) => (
+                      <button
+                        key={cIdx}
+                        type="button"
+                        onClick={() => {
+                          showToast?.(`⚖️ Decisión tomada: ${ch.outcome?.narrative || ch.label}`);
+                          dispatchV7Outcome(ch.outcome || {}, Boolean(ch.outcome?.pcDelta < 0 && !ch.outcome?.goldDelta));
+                        }}
+                        className="w-full text-left px-4 py-3 rounded-xl bg-slate-900/95 hover:bg-emerald-800/80 border border-emerald-600/50 space-y-1 cursor-pointer transition"
+                      >
+                        <div className="text-sm font-black text-white">{ch.label}</div>
+                        {ch.effectTag && (
+                          <div className="text-[11px] font-bold text-amber-300">✨ {ch.effectTag}</div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Vista previa limpia de resultados (SIN frases técnicas tontas) */}
-              {hasD20 ? (
+              {(hasD20 || hasCombatCheck) ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-600/50 space-y-1.5">
-                    <div className="font-black text-emerald-300 text-sm">✅ Si Superan (≥ {v7EventModal.d20Check.cd})</div>
+                    <div className="font-black text-emerald-300 text-sm">
+                      {hasD20 ? `✅ Si Superan (≥ ${v7EventModal.d20Check.cd})` : '✅ Si lo Logran'}
+                    </div>
                     {formatDeltaSummary(v7EventModal.successOutcome) && (
                       <div className="text-amber-200 font-black">{formatDeltaSummary(v7EventModal.successOutcome)}</div>
                     )}
-                    <p className="text-xs text-slate-200 leading-relaxed">{v7EventModal.successOutcome.narrative}</p>
+                    <p className="text-xs text-slate-200 leading-relaxed">{cleanNarrativeText(v7EventModal.successOutcome.narrative)}</p>
                   </div>
                   {v7EventModal.failOutcome && (
                     <div className="p-3.5 rounded-xl bg-rose-950/35 border border-rose-600/50 space-y-1.5">
-                      <div className="font-black text-rose-300 text-sm">❌ Si Fallan (&lt; {v7EventModal.d20Check.cd})</div>
+                      <div className="font-black text-rose-300 text-sm">
+                        {hasD20 ? `❌ Si Fallan (< ${v7EventModal.d20Check.cd})` : '❌ Si Fallan'}
+                      </div>
                       {formatDeltaSummary(v7EventModal.failOutcome) && (
                         <div className="text-rose-200 font-black">{formatDeltaSummary(v7EventModal.failOutcome)}</div>
                       )}
-                      <p className="text-xs text-slate-200 leading-relaxed">{v7EventModal.failOutcome.narrative}</p>
+                      <p className="text-xs text-slate-200 leading-relaxed">{cleanNarrativeText(v7EventModal.failOutcome.narrative)}</p>
                     </div>
                   )}
                 </div>
-              ) : formatDeltaSummary(v7EventModal) ? (
+              ) : !hasPuzzle && !hasChoices && formatDeltaSummary(v7EventModal) ? (
                 <div className="p-4 rounded-xl bg-emerald-950/35 border border-emerald-600/50 text-xs space-y-2">
                   <div className="text-base font-black text-amber-200">{formatDeltaSummary(v7EventModal)}</div>
                   {(v7EventModal.items || []).map((it, idx) => (
@@ -5343,14 +5490,14 @@ export default function TacticalBoard({
                       🗑️ Retirar del Tablero
                     </button>
                   </div>
-                ) : hasD20 ? (
+                ) : (hasD20 || hasCombatCheck) ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => dispatchV7Outcome(v7EventModal.successOutcome, false)}
                       className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm cursor-pointer shadow"
                     >
-                      ✅ ¡La Superaron!
+                      ✅ ¡Lo Lograron!
                     </button>
                     {v7EventModal.failOutcome && (
                       <button
@@ -5362,7 +5509,7 @@ export default function TacticalBoard({
                       </button>
                     )}
                   </div>
-                ) : v7EventModal.isBoardPlacedMission ? (
+                ) : (hasPuzzle || hasChoices) ? null : v7EventModal.isBoardPlacedMission ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"

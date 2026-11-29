@@ -77,60 +77,99 @@ export default function TravelModal({
           </div>
         </div>
 
-        {/* Texto de Rol para Leer en Voz Alta (Sin Spoilers) */}
+        {/* Texto de Rol para Leer en Voz Alta (100% Inmersivo — Sin mecánicas mezcladas) */}
         <div className="p-5 rounded-2xl bg-amber-950/25 border-l-4 border-amber-400 space-y-2">
           <div className="text-[10px] font-extrabold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5" /> Leer en Voz Alta a los Aventureros (Solo Rol — Sin tablero)
+            <BookOpen className="w-3.5 h-3.5" /> Narrativa para Leer en Voz Alta
           </div>
-          <p className="font-lore text-base italic text-amber-100 leading-relaxed">
+          <p className="font-lore text-lg italic text-amber-50 leading-relaxed">
             “{encounter.readAloud}”
           </p>
         </div>
 
-        {/* Decisiones del Grupo */}
+        {/* Puzzles Interactivos o Decisiones del Grupo */}
         {!resolved ? (
-          <div className="space-y-2.5">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
-              🧭 ¿Qué deciden hacer los aventureros? (Tiran su d20 físico en mesa)
-            </div>
-            {encounter.choices.map((ch) => (
-              <div
-                key={ch.id}
-                className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="space-y-0.5 flex-1 min-w-[200px]">
-                  <div className="font-bold text-sm text-slate-100">{ch.label}</div>
-                  <div className="text-[11px] text-slate-400">
-                    {ch.skillCheck ? `Tirada física requerida: ${ch.skillCheck}` : 'Decisión directa (sin tirada de dado)'}
-                  </div>
+          <div className="space-y-3">
+            {encounter.puzzle && (
+              <div className="p-4 rounded-2xl bg-indigo-950/45 border-2 border-indigo-400/70 space-y-2.5">
+                <div className="text-xs font-black uppercase tracking-wider text-indigo-300">
+                  🧩 {encounter.puzzle.prompt}
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {ch.skillCheck ? (
-                    <>
-                      <button
-                        onClick={() => applyOutcome(ch.label, ch.success, true)}
-                        className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Superaron
-                      </button>
-                      <button
-                        onClick={() => applyOutcome(ch.label, ch.fail, false)}
-                        className="px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5" /> Fallaron
-                      </button>
-                    </>
-                  ) : (
+                <div className="grid grid-cols-1 gap-2">
+                  {encounter.puzzle.options.map((opt, oIdx) => (
                     <button
-                      onClick={() => applyOutcome(ch.label, ch.success, true)}
-                      className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer"
+                      key={oIdx}
+                      type="button"
+                      onClick={() => applyOutcome(opt.label, opt.outcome, Boolean(opt.correct))}
+                      className="w-full text-left px-4 py-3 rounded-xl bg-slate-900/90 hover:bg-indigo-700 border border-indigo-500/40 text-sm font-bold text-white cursor-pointer transition"
                     >
-                      Elegir →
+                      {opt.label}
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
-            ))}
+            )}
+
+            {(encounter.choices || []).length > 0 && (
+              <div className="space-y-2.5">
+                <div className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+                  🧭 {encounter.puzzle ? 'O bien, otra acción:' : '¿Qué deciden hacer los aventureros?'}
+                </div>
+                {encounter.choices.map((ch) => (
+                  <div
+                    key={ch.id}
+                    className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 flex-1 min-w-[200px]">
+                      <div className="font-bold text-sm text-slate-100">
+                        {String(ch.label || '').replace(/\s*\([^)]*CD\s*\d+[^)]*\)/gi, '')}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {ch.skillCheck ? (
+                          <span className="px-2 py-0.5 rounded bg-indigo-950/90 border border-indigo-500/50 text-indigo-200 font-bold">
+                            🎲 Tirada: {ch.skillCheck}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-600/50 text-emerald-200 font-bold">
+                            ⚖️ Decisión directa (sin tirada)
+                          </span>
+                        )}
+                        {ch.effectTag && (
+                          <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/40 text-amber-200 font-semibold">
+                            {ch.effectTag}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {ch.skillCheck ? (
+                        <>
+                          <button
+                            onClick={() => applyOutcome(ch.label, ch.success, true)}
+                            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Superaron
+                          </button>
+                          <button
+                            onClick={() => applyOutcome(ch.label, ch.fail, false)}
+                            className="px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" /> Fallaron
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => applyOutcome(ch.label, ch.success, true)}
+                          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer"
+                        >
+                          Elegir →
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           /* Resultado Aplicado Automáticamente a los Héroes */

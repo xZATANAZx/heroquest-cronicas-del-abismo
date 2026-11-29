@@ -61,7 +61,38 @@ export const TRAVEL_ENCOUNTERS = [
     tag: 'Puzzle en el Camino',
     title: 'El Guardián de Piedra del Puente Antiguo',
     readAloud:
-      'La niebla se abre ante un puente colosal custodiado por una estatua con tres ojos apagados. Cuando el primer héroe pisa el arco, la boca de piedra retumba: "Tres cosas viajan conmigo: una devora sin boca, otra corre sin piernas y la tercera muere si le das de beber. Responded o pagad peaje de sangre." (Respuesta del Puzzle: El Fuego, el Agua/Río y el Fuego otra vez — o resolver con Mente).',
+      'La niebla se abre ante un puente colosal custodiado por una estatua con tres ojos apagados. Cuando el primer héroe pisa el arco, la boca de piedra retumba: "Tres cosas viajan conmigo: una devora sin boca, otra corre sin piernas y la tercera muere si le das de beber. Responded o pagad peaje de sangre."',
+    puzzle: {
+      prompt: '¿Qué responden los aventureros ante la estatua del puente?',
+      options: [
+        {
+          label: '🔥 Fuego, Río (Agua) y Fuego',
+          correct: true,
+          outcome: {
+            text: '¡Los ojos de la efigie arden en dorado! Un nicho oculto se abre entregando polvo arcano antiguo y claridad mental para todo el grupo.',
+            pmDelta: 2,
+            materialId: 'polvo_runico',
+          },
+        },
+        {
+          label: '🌪️ Viento, Sombra y Piedra',
+          correct: false,
+          outcome: {
+            text: 'La respuesta retumba equivocada. Una descarga helada recorre el puente antes de que las rejas cedan.',
+            pcDelta: -1,
+            pmDelta: -1,
+          },
+        },
+        {
+          label: '⚔️ Hierro, Tiempo y Sangre',
+          correct: false,
+          outcome: {
+            text: 'Los ojos se apagan con un rugido de piedra y una ráfaga gélida golpea al grupo.',
+            pcDelta: -1,
+          },
+        },
+      ],
+    },
     choices: [
       {
         id: 'solve_riddle',
@@ -306,18 +337,247 @@ export const TRAVEL_ENCOUNTERS = [
       },
       {
         id: 'endure_storm',
-        label: '🌧️ Resistir la tormenta bajo los pinos sin entrar (FUE CD 12)',
+        label: '🌧️ Resistir la tormenta bajo los pinos sin entrar',
         skillCheck: 'Fuerza (FUE) CD 12',
         success: {
-          text: 'Aguantan el vendaval con entereza y al despejar hallan hierbas frescas arrastradas por el arroyo (+1 Hierba Lunar).',
+          text: 'Aguantan el vendaval con entereza y al despejar hallan hierbas frescas arrastradas por el arroyo.',
           materialId: 'hierba_lunar',
         },
         fail: {
-          text: 'El frío cala hasta los huesos y llegan agotados a las murallas (-1 PC a todos).',
+          text: 'El frío cala hasta los huesos y llegan agotados a las murallas.',
           pcDelta: -1,
         },
       },
     ],
+  },
+  // ==================== +8 ENCUENTROS NUEVOS DE VIAJE (PUZZLES, DILEMAS DIRECTOS Y DADOS DE COMBATE) ====================
+  {
+    id: 'trv76_obelisk_riddle',
+    icon: '🔮',
+    biome: 'Cruce del Obelisco Partido',
+    tag: 'Acertijo Interactivo',
+    title: 'El Obelisco de los Tres Rostros',
+    readAloud:
+      'En medio del páramo se alza un obelisco negro que vibra con un zumbido grave. Al acercaros, tres símbolos se iluminan en su base y una voz seca pregunta: "Siempre llego, pero nunca estoy aquí ahora; todos me esperan, pero nadie me ha tocado jamás."',
+    puzzle: {
+      prompt: '¿Qué símbolo tallado presionáis en el obelisco?',
+      options: [
+        {
+          label: '🌅 El Alba (El Mañana)',
+          correct: true,
+          outcome: {
+            text: 'El obelisco se abre con un destello cálido, renovando vuestro espíritu y revelando monedas de antiguos peregrinos.',
+            goldPerHero: 25,
+            pmDelta: 1,
+          },
+        },
+        {
+          label: '💀 La Calavera (La Muerte)',
+          correct: false,
+          outcome: {
+            text: 'Una onda de frío recorre el camino entumeciendo vuestras manos.',
+            pmDelta: -1,
+          },
+        },
+        {
+          label: '🌊 La Ola (El Mar)',
+          correct: false,
+          outcome: {
+            text: 'El obelisco expulsa una chispa eléctrica que os obliga a retroceder.',
+            pcDelta: -1,
+          },
+        },
+      ],
+    },
+    choices: [],
+  },
+  {
+    id: 'trv76_shortcut_dilemma',
+    icon: '⛰️',
+    biome: 'Paso de los Desfiladeros',
+    tag: 'Decisión Táctica · Sin D20',
+    title: 'El Atajo de los Contrabandistas',
+    readAloud:
+      'Un sendero estrecho serpentea por los acantilados ahorrando medio día de marcha hacia la misión, pero las piedras están húmedas y resbaladizas. El camino principal es seguro, aunque un peaje imperial bloquea el puente más adelante.',
+    choices: [
+      {
+        id: 'take_cliff',
+        label: '🧗 Tomar el atajo por el acantilado',
+        skillCheck: null,
+        effectTag: '−1 PC por el esfuerzo · +20 MO y +1 Hierba Lunar encontrados en el risco',
+        success: {
+          text: 'Las rocas os rasgan botas y capas, pero descubrís un alijo abandonado por contrabandistas y llegáis con ventaja.',
+          pcDelta: -1,
+          goldPerHero: 20,
+          materialId: 'hierba_lunar',
+        },
+      },
+      {
+        id: 'pay_toll',
+        label: '🪙 Ir por el camino real y pagar el peaje imperial',
+        skillCheck: null,
+        effectTag: '−15 MO/héroe · +1 PC y +1 PM al llegar descansados',
+        success: {
+          text: 'Pagáis la tasa sin incidentes y marcháis por calzada firme, llegando frescos y con la mente despejada.',
+          goldPerHero: -15,
+          pcDelta: 1,
+          pmDelta: 1,
+        },
+      },
+      {
+        id: 'camp_wait',
+        label: '🔥 Acampar junto al arroyo y esperar al amanecer',
+        skillCheck: null,
+        effectTag: '+1 PC gratis para todo el grupo',
+        success: {
+          text: 'Un fuego cálido y una noche tranquila restauran vuestras energías antes de entrar en la mazmorra.',
+          pcDelta: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'trv76_combat_dice_wager',
+    icon: '🎲',
+    biome: 'Campamento de Mercenarios',
+    tag: 'Reto de Dados de Combate',
+    title: 'La Apuesta de los Veteranos',
+    readAloud:
+      'Un grupo de mercenarios veteranos os invita a su hoguera. Su sargento tuerto agita un cubilete de cuero con tres dados de combate: "Si sacáis al menos dos Calaveras os regalo mi bolsa y acero fino; si falláis, pagáis la ronda de cerveza."',
+    choices: [
+      {
+        id: 'play_dice',
+        label: '⚔️ Aceptar la apuesta (Tira 3 Dados de Combate: 2+ Calaveras gana)',
+        skillCheck: '3 Dados de Combate (2+ Calaveras)',
+        success: {
+          text: '¡El sargento suelta una carcajada estruendosa y cumple su palabra entregando oro y acero!',
+          goldPerHero: 30,
+          materialId: 'chatarra_acero',
+        },
+        fail: {
+          text: 'Los dados no acompañan y os toca invitar a la ronda entre risas de la compañía.',
+          goldPerHero: -15,
+        },
+      },
+      {
+        id: 'decline_dice',
+        label: '🤝 Rechazar la apuesta y compartir historias de guerra',
+        skillCheck: null,
+        effectTag: '+1 Reputación y +1 PM',
+        success: {
+          text: 'Aunque no apostáis oro, ganáis el respeto de los veteranos y valiosos consejos tácticos.',
+          repDelta: 1,
+          pmDelta: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'trv76_wandering_shrine',
+    icon: '⛪',
+    biome: 'Ermita del Bosque Viejo',
+    tag: 'Decisión Directa · Sin D20',
+    title: 'El Santuario Olvidado en la Niebla',
+    readAloud:
+      'Entre robles retorcidos aparece una pequeña capilla intacta con un cuenco de ofrendas vacío y una fuente de agua plateada. Una sensación de calma antigua envuelve el claro.',
+    choices: [
+      {
+        id: 'donate_shrine',
+        label: '🪙 Dejar 15 MO por héroe en el cuenco de ofrendas',
+        skillCheck: null,
+        effectTag: '−15 MO/héroe · +2 PC, +2 PM y +1 Fama',
+        success: {
+          text: 'Una luz tibia baña al grupo entero, cerrando cicatrices y llenando vuestros corazones de determinación.',
+          goldPerHero: -15,
+          pcDelta: 2,
+          pmDelta: 2,
+          fameDelta: 1,
+        },
+      },
+      {
+        id: 'drink_only',
+        label: '💧 Beber de la fuente sin dejar ofrenda',
+        skillCheck: null,
+        effectTag: '+1 PC gratis',
+        success: {
+          text: 'El agua fresca alivia el cansancio del camino antes de retomar la marcha.',
+          pcDelta: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'trv76_goblin_cart',
+    icon: '🛒',
+    biome: 'Camino del Pantano',
+    tag: 'Dilema Táctico · Sin D20',
+    title: 'La Carreta Volcada de un Alquimista',
+    readAloud:
+      'Una carreta pintada con símbolos arcanos yace volcada en el barro, rodeada de cajas rotas. No hay rastro del dueño, pero el olor a pólvora inestable indica que uno de los barriles podría estallar en cualquier instante.',
+    choices: [
+      {
+        id: 'grab_fast',
+        label: '🧪 Rescatar los frascos intactos antes de que arda',
+        skillCheck: null,
+        effectTag: '+1 Polvo Rúnico y +15 MO (pero −1 PC por el humo)',
+        success: {
+          text: 'Salís tosiendo entre chispas con reactivos valiosos y monedas rescatadas de la caja.',
+          pcDelta: -1,
+          goldPerHero: 15,
+          materialId: 'polvo_runico',
+        },
+      },
+      {
+        id: 'detour_safe',
+        label: '🚶 Rodear la carreta a distancia prudente',
+        skillCheck: null,
+        effectTag: 'Paso seguro · +1 PM por cautela',
+        success: {
+          text: 'Apenas os alejáis veinte pasos, un fogonazo azul ilumina el cielo a vuestras espaldas. Buena decisión.',
+          pmDelta: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: 'trv76_riddle_hermit',
+    icon: '🧙',
+    biome: 'Cabaña del Vado',
+    tag: 'Acertijo Interactivo',
+    title: 'El Viejo Ermitaño de las Runas',
+    readAloud:
+      'Un anciano envuelto en pieles os ofrece un fardo de hierbas raras si resolvéis su enigma favorito junto al fuego: "Tengo ciudades pero no casas, montañas pero no árboles, y agua pero no peces. ¿Qué soy?"',
+    puzzle: {
+      prompt: '¿Qué le respondéis al ermitaño?',
+      options: [
+        {
+          label: '🗺️ Un Mapa',
+          correct: true,
+          outcome: {
+            text: 'El anciano aplaude encantado y os regala hierbas medicinales y un atajo seguro hacia vuestro destino.',
+            materialId: 'hierba_lunar',
+            pmDelta: 1,
+            goldPerHero: 15,
+          },
+        },
+        {
+          label: '🪞 Un Espejo',
+          correct: false,
+          outcome: {
+            text: 'El anciano niega con la cabeza riendo suavemente y vuelve a cerrar su puerta sin dar nada.',
+          },
+        },
+        {
+          label: '☁️ Una Nube',
+          correct: false,
+          outcome: {
+            text: 'El ermitaño suspira decepcionado y os cobra unas monedas por haber calentado vuestras manos en su fuego.',
+            goldPerHero: -10,
+          },
+        },
+      ],
+    },
+    choices: [],
   },
 ];
 
