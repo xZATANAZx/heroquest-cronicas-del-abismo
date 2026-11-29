@@ -537,7 +537,20 @@ export function scaleMonster(
   const isUnpushable =
     scaledPC >= 5 ||
     ['guerrero_terror', 'gargola', 'troll', 'minotauro', 'basilisco', 'sir_ragnar_traidor'].includes(monster.id);
-  const physResistLabel = isUnpushable ? 'Inmune a Empuje (Grande/Pesado)' : null;
+  const isLargeCreature = ['gargola', 'troll', 'minotauro', 'basilisco'].includes(monster.id);
+  const isNamedOrBoss =
+    ['sir_ragnar_traidor', 'kavra', 'reina_espiritus_jefe', 'conde_vampiro', 'liche', 'espectro_terror'].includes(monster.id) ||
+    monster.tier === 'Legendario';
+  const isStunImmune = isLargeCreature || isNamedOrBoss;
+  const stunImmuneReason = isLargeCreature
+    ? 'Criatura Grande'
+    : isNamedOrBoss
+    ? 'Criatura con Nombre Propio / Jefe'
+    : null;
+  const physParts = [];
+  if (isUnpushable) physParts.push('Inmune a Empuje (Grande/Pesado)');
+  if (isStunImmune) physParts.push(`Inmune al Aturdimiento (${stunImmuneReason})`);
+  const physResistLabel = physParts.length > 0 ? physParts.join(' · ') : null;
   const resistGuide = isMindImmune
     ? 'No Muerto (0 PM): Inmune a hechizos mentales, sueño y miedo.'
     : `Resistencia a hechizos: tira ${monster.pm} dado(s) rojo(s) (1 por PM). Si sale al menos un 6, resiste el hechizo.`;
@@ -566,6 +579,10 @@ export function scaleMonster(
     mindResistLabel,
     physResistLabel,
     resistGuide,
+    isLargeCreature,
+    isNamedOrBoss,
+    isStunImmune,
+    stunImmuneReason,
     scaledXP,
     isElite: effectiveElite,
     isSpiritMode,
@@ -715,11 +732,18 @@ export function applyMonsterTemplate(scaledMonster, templateId = 'normal') {
   const tpl = MONSTER_TEMPLATES.find((t) => t.id === templateId) || MONSTER_TEMPLATES[0];
   if (tpl.id === 'normal') return { ...scaledMonster, templateName: null };
 
+  const tplStunImmune = scaledMonster.isStunImmune || tpl.id === 'gigante' || tpl.id === 'piedra';
+  const tplStunReason =
+    scaledMonster.stunImmuneReason ||
+    (tpl.id === 'gigante' ? 'Criatura Grande (Plantilla Gigante)' : tpl.id === 'piedra' ? 'Plantilla de Piedra' : null);
+
   return {
     ...scaledMonster,
     name: `${scaledMonster.name} (${tpl.name})`,
     templateId: tpl.id,
     templateName: tpl.name,
+    isStunImmune: tplStunImmune,
+    stunImmuneReason: tplStunReason,
     mov: Math.max(2, (scaledMonster.mov || 6) + tpl.movMod),
     scaledPC: Math.max(1, scaledMonster.scaledPC + tpl.pcMod),
     scaledAt: Math.max(1, Math.min(10, scaledMonster.scaledAt + tpl.atMod)),

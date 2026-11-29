@@ -156,7 +156,7 @@ export const STATUS_CATALOG = [
     icon: '💫',
     type: 'debuff',
     color: 'bg-yellow-950/80 border-yellow-500/80 text-yellow-200',
-    effect: 'Pierdes tu acción principal este turno y defiendes con -1 DC.',
+    effect: 'Pierdes tu acción principal este turno y defiendes con -1 DC. (Las criaturas con nombre propio y las criaturas grandes son inmunes al aturdimiento).',
     cure: 'Se pasa automáticamente al terminar tu turno afectado.',
   },
   {

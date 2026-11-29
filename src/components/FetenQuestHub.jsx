@@ -1876,22 +1876,38 @@ export default function FetenQuestHub({ showToast = null }) {
             )}
 
             {screenTab === 'monsters' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs max-h-96 overflow-y-auto pr-1">
-                {FQ_SCREEN_MONSTERS.map((m) => (
-                  <div key={m.name} className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-amber-200">{m.name}</strong>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-400">{m.group}</span>
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-200">
-                      MV <strong>{m.mv}</strong> · AT <strong className="text-red-300">{m.at}</strong> · DF{' '}
-                      <strong className="text-amber-300">{m.df}</strong> · PC{' '}
-                      <strong className="text-emerald-300">{m.pc}</strong> · PM{' '}
-                      <strong className="text-sky-300">{m.pm}</strong>
-                    </div>
-                    <div className="text-[11px] text-slate-400 leading-snug">{m.special}</div>
-                  </div>
-                ))}
+              <div className="space-y-2.5">
+                <div className="p-2.5 rounded-xl bg-amber-950/45 border border-amber-600/50 text-xs text-amber-200">
+                  <strong>💫 Regla de Criaturas (FetenQuest 4.1):</strong> Las criaturas con <strong>nombre propio (Jefes)</strong> y las{' '}
+                  <strong>criaturas grandes</strong> son <strong>inmunes al aturdimiento</strong>.
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs max-h-96 overflow-y-auto pr-1">
+                  {FQ_SCREEN_MONSTERS.map((m) => {
+                    const isStunImmune = /gárgola|ogro|troll|minotauro|conde vampiro|liche/i.test(m.name);
+                    return (
+                      <div key={m.name} className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1">
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <strong className="text-amber-200">{m.name}</strong>
+                          <div className="flex items-center gap-1">
+                            {isStunImmune && (
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/60 text-amber-200">
+                                💫 Inmune a Aturdir
+                              </span>
+                            )}
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-400">{m.group}</span>
+                          </div>
+                        </div>
+                        <div className="font-mono text-[11px] text-slate-200">
+                          MV <strong>{m.mv}</strong> · AT <strong className="text-red-300">{m.at}</strong> · DF{' '}
+                          <strong className="text-amber-300">{m.df}</strong> · PC{' '}
+                          <strong className="text-emerald-300">{m.pc}</strong> · PM{' '}
+                          <strong className="text-sky-300">{m.pm}</strong>
+                        </div>
+                        <div className="text-[11px] text-slate-400 leading-snug">{m.special}</div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

@@ -2617,9 +2617,18 @@ export default function TacticalBoard({
                   {selectedMonsterObj.scaled.activeAbilities.map((ab, abIdx) => (
                     <div key={abIdx} className="leading-snug">• {ab}</div>
                   ))}
-                  <div className="mt-1.5 pt-1.5 border-t border-amber-900/40 text-[10px] text-purple-200 leading-snug">
-                    <strong className="text-purple-300">🛡️ Resistencia:</strong>{' '}
-                    {selectedMonsterObj.scaled.resistGuide}
+                  <div className="mt-1.5 pt-1.5 border-t border-amber-900/40 text-[10px] text-purple-200 leading-snug space-y-1">
+                    <div>
+                      <strong className="text-purple-300">🛡️ Resistencia:</strong>{' '}
+                      {selectedMonsterObj.scaled.resistGuide}
+                    </div>
+                    {(selectedMonsterObj.scaled.isStunImmune ||
+                      selectedMonsterObj.item?.info?.isBoss ||
+                      String(selectedMonsterObj.label || '').toLowerCase().includes('jefe')) && (
+                      <div className="text-amber-200 font-bold">
+                        💫 <strong>Inmune al Aturdimiento:</strong> Las criaturas con nombre propio (Jefes) y las criaturas grandes no pueden ser aturdidas.
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

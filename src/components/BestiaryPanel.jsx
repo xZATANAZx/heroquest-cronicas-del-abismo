@@ -45,6 +45,13 @@ export default function BestiaryPanel({
             <p className="text-sm text-stone-400">
               Ajusta el Nivel del Grupo para recalcular automáticamente PC, Ataque, Defensa, CD y XP balanceados para HQ-D20 v2.
             </p>
+            <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-950/50 border border-amber-600/50 text-xs text-amber-200">
+              <span>💫</span>
+              <span>
+                <strong>Regla de Criaturas:</strong> Las criaturas con <strong>nombre propio (Jefes)</strong> y las{' '}
+                <strong>criaturas grandes</strong> son <strong>inmunes al aturdimiento</strong>.
+              </span>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 bg-stone-900 border border-amber-700/50 rounded-xl px-3 py-2 text-sm">
@@ -220,9 +227,19 @@ export default function BestiaryPanel({
                 )}
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-stone-800 text-amber-300">
-                      {m.family} · {m.tier}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-stone-800 text-amber-300">
+                        {m.family} · {m.tier}
+                      </span>
+                      {m.isStunImmune && (
+                        <span
+                          className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-950/90 border border-amber-500/60 text-amber-200"
+                          title={`Inmune al aturdimiento: ${m.stunImmuneReason || 'Criatura Grande / Nombre Propio'}`}
+                        >
+                          💫 Inmune a Aturdir
+                        </span>
+                      )}
+                    </div>
                     <h4 className="font-display text-lg font-bold text-stone-100 mt-1">{m.name}</h4>
                     <div className="text-[11px] text-stone-400">Miniatura: {m.miniature}</div>
                   </div>
