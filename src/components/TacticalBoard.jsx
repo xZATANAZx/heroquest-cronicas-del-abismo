@@ -639,8 +639,16 @@ export default function TacticalBoard({
     return pool[Math.floor(Math.random() * pool.length)];
   };
 
-  const randomizeScenarioVariability = () => {
+  const randomizeScenarioVariability = (silent = false) => {
     const npcQ = buildRandomNpcQuestData();
+    const biomePool = [
+      '🌲 Bosque de Sombras (Humedad y raíces)',
+      '🔥 Catacumbas Volcánicas (Aire ardiente)',
+      '❄️ Cripta Helada (Suelo resbaladizo)',
+      '☠️ Alcantarillas Tóxicas (Miasma denso)',
+      '✨ Ruinas Arcanas (Vientos mágicos intensos)',
+    ];
+    const pickedBiome = biomePool[Math.floor(Math.random() * biomePool.length)];
     const rx1 = 3 + Math.floor(Math.random() * (BOARD_COLS - 6));
     const ry1 = 3 + Math.floor(Math.random() * (BOARD_ROWS - 6));
     const rx2 = 3 + Math.floor(Math.random() * (BOARD_COLS - 6));
@@ -650,8 +658,18 @@ export default function TacticalBoard({
       { uid: `var-npc-${Date.now()}`, x: rx1, y: ry1, kind: 'npc_quest', type: 'npc', label: npcQ.title, questData: npcQ, isScenarioVar: true },
       { uid: `var-door-${Date.now() + 1}`, x: rx2, y: ry2, kind: 'secret_door', type: 'secret_door', label: 'Puerta Secreta Variable', isScenarioVar: true },
     ]);
-    showToast?.('🎲 ¡Escenario variado! Se colocó una Misión NPC interactiva (📜) y una Puerta Secreta nueva en el tablero.');
+    if (!silent) {
+      showToast?.(`🎲 Escenario variado (${pickedBiome}): Misión NPC (📜) y Puerta Secreta colocadas.`);
+    }
   };
+
+  // Auto-inyectar variación viva (Misión NPC clicable + Puerta Secreta) al cargar cualquier misión oficial
+  useEffect(() => {
+    setV7LairUsed(false);
+    setRoundNum(1);
+    setTurnPhase('heroes');
+    randomizeScenarioVariability(true);
+  }, [selectedMapId]);
 
   const openV7RandomFrom = (pool, sourceLabel, kind = 'event') => {
     let candidates = pool;
@@ -1671,15 +1689,6 @@ export default function TacticalBoard({
                   <BookOpen className="w-3.5 h-3.5" /> Narrativa
                 </button>
               )}
-              {onStartTravelToCity && (
-                <button
-                  onClick={onStartTravelToCity}
-                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow"
-                  title="Inicia un encuentro interactivo de rol en el camino de regreso a la Ciudad"
-                >
-                  🧭 Viajar a la Ciudad
-                </button>
-              )}
             </div>
           </div>
 
@@ -2359,89 +2368,6 @@ export default function TacticalBoard({
               </div>
             )}
           </div>
-
-          {/* BARRA INFERIOR DE ACCIONES RÁPIDAS (Solo en Modo Pantalla Completa) */}
-          {isFullscreenMode && (
-            <div className="shrink-0 bg-[#111827]/95 border border-slate-800 rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={searchRoomTreasure}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow"
-                >
-                  💎 Tesoro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerContextualRoomEvent('room')}
-                  className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-black cursor-pointer shadow"
-                >
-                  ✨ Evento Sala
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerContextualRoomEvent('corridor')}
-                  className="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-200 text-xs font-bold cursor-pointer"
-                >
-                  🕯️ Pasillo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const h = generateHintCard(currentMap.biomeId || 'catacumbas', selectedRoomId === 'CORRIDOR');
-                    setRoomDiscovery({
-                      source: `Pista · ${h.biomeName}`,
-                      title: `${h.biomeIcon} ${h.title}`,
-                      badge: 'Pista Sensorial',
-                      text: `“${h.clue}” | ✓ Si investigan: ${h.reward} | ⚠️ Riesgo: ${h.consequence}`,
-                    });
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  🔍 Pista
-                </button>
-                <button
-                  type="button"
-                  onClick={triggerEpicSceneTwist}
-                  className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white text-xs font-black cursor-pointer shadow"
-                >
-                  🔥 Giro Épico
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRightTab('setup');
-                    setPuzzleOpen((v) => !v);
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  🧩 Puzzle
-                </button>
-                <button
-                  type="button"
-                  onClick={spawnNpcQuestInRoom}
-                  className="px-2.5 py-1.5 rounded-lg bg-cyan-800 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer"
-                >
-                  🧙 NPC
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRightTab('actions');
-                    setQuickSendOpen((v) => !v);
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/60 text-amber-200 text-xs font-bold cursor-pointer"
-                >
-                  🎁 Botín
-                </button>
-              </div>
-              {currentMap.hazardRooms?.[selectedRoomId] && (
-                <span className="px-2 py-1 rounded-lg bg-red-950/80 border border-red-600/60 text-red-200 text-[11px] font-bold truncate max-w-[260px]">
-                  ⚠️ {currentMap.hazardRooms[selectedRoomId].icon} {currentMap.hazardRooms[selectedRoomId].name}
-                </span>
-              )}
-            </div>
-          )}
         </div>
 
         {/* PANEL DERECHO: HÉROES EN VIVO (Fullscreen) + MONSTRUO/TRAMPA + GUÍA DE SALA */}
@@ -3581,42 +3507,6 @@ export default function TacticalBoard({
                   </div>
                 )}
 
-                {/* 5. Barra Rápida de Sala (siempre a mano sin cambiar de pestaña) */}
-                <div className="pt-2 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  <button
-                    onClick={searchRoomTreasure}
-                    className="py-2 px-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-extrabold cursor-pointer"
-                  >
-                    💎 Tesoro
-                  </button>
-                  <button
-                    onClick={() => {
-                      const h = generateHintCard(currentMap.biomeId || 'catacumbas', selectedRoomId === 'CORRIDOR');
-                      setRoomDiscovery({
-                        source: `Pista · ${h.biomeName}`,
-                        title: `${h.biomeIcon} ${h.title}`,
-                        badge: 'Pista Sensorial',
-                        text: `“${h.clue}” | ✓ Si investigan: ${h.reward} | ⚠️ Riesgo: ${h.consequence}`,
-                      });
-                    }}
-                    className="py-2 px-2 rounded-xl bg-sky-800 hover:bg-sky-700 text-white text-[11px] font-extrabold cursor-pointer"
-                  >
-                    🔍 Pista
-                  </button>
-                  <button
-                    onClick={() => triggerContextualRoomEvent('room')}
-                    className="py-2 px-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-[11px] font-extrabold cursor-pointer"
-                  >
-                    ✨ Evento
-                  </button>
-                  <button
-                    onClick={triggerEpicSceneTwist}
-                    className="py-2 px-2 rounded-xl bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white text-[11px] font-extrabold cursor-pointer shadow"
-                    title="Dispara un Giro de Escena o Momento Épico de riesgo/recompensa coherente con esta sala"
-                  >
-                    🔥 Giro Épico
-                  </button>
-                </div>
               </div>
               );
             })()}
@@ -3631,11 +3521,11 @@ export default function TacticalBoard({
                 <div className="space-y-2">
                   {[
                     {
-                      label: '💎 Buscar Tesoro',
+                      label: '💎 Robar Tesoro (Mazo Único)',
                       when: 'Cuándo: un héroe gasta su acción en Buscar Tesoro (sin enemigos visibles).',
-                      does: 'Tira probabilidad de oro, material, equipo o trampa (aplica bonos del héroe).',
+                      does: 'Incluye Oro, Pócimas, Equipo detallado, Trampas, Monstruos Errantes, Eventos y Guaridas.',
                       cls: 'bg-emerald-950/60 hover:bg-emerald-900/70 border-emerald-600/60 text-emerald-200',
-                      onClick: searchRoomTreasure,
+                      onClick: drawV7Treasure,
                     },
                     {
                       label: '✨ Evento de Sala',

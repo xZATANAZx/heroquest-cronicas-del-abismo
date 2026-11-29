@@ -1292,16 +1292,16 @@ export const FLAWS = [
 ];
 
 export const LEVEL_TABLE = [
-  { level: 1, rankTitle: 'Aprendiz', questsReq: 0, xp: 0, prof: 2, tier: 'Rango 1 · Aprendiz', reward: 'Creación de héroe + Equipo inicial + Habilidades Base' },
-  { level: 2, rankTitle: 'Aventurero', questsReq: 3, xp: 600, prof: 2, tier: 'Rango 2 · Aventurero', reward: '+PC/PM de clase + Rasgo de Rango 2' },
-  { level: 3, rankTitle: 'Veterano', questsReq: 6, xp: 1500, prof: 2, tier: 'Rango 3 · Veterano', reward: '+PC/PM + Elección de Especialización (Subclase)' },
-  { level: 4, rankTitle: 'Defensor', questsReq: 10, xp: 2800, prof: 2, tier: 'Rango 4 · Defensor', reward: '+PC/PM + Mejora de Pilar D20 (+1) o Ventaja' },
-  { level: 5, rankTitle: 'Renombrado', questsReq: 14, xp: 4600, prof: 3, tier: 'Rango 5 · Renombrado', reward: '+PC/PM + Bono D20 +3 + Poder de Rango 5' },
-  { level: 6, rankTitle: 'Héroe del Reino', questsReq: 19, xp: 7000, prof: 3, tier: 'Rango 6 · Héroe del Reino', reward: '+PC/PM + Rasgo de Rango 6' },
-  { level: 7, rankTitle: 'Campeón', questsReq: 25, xp: 10000, prof: 3, tier: 'Rango 7 · Campeón', reward: '+PC/PM + Rasgo de Rango 7' },
-  { level: 8, rankTitle: 'Señor', questsReq: 32, xp: 13800, prof: 3, tier: 'Rango 8 · Señor', reward: '+PC/PM + Mejora de Pilar D20 (+1) o Ventaja' },
-  { level: 9, rankTitle: 'Leyenda', questsReq: 40, xp: 18500, prof: 4, tier: 'Rango 9 · Leyenda', reward: '+PC/PM + Bono D20 +4 + Poder de Rango 9' },
-  { level: 10, rankTitle: 'Mito Inmortal', questsReq: 50, xp: 24500, prof: 4, tier: 'Rango 10 · Mito Inmortal', reward: '+PC/PM + Habilidad Definitiva de Rango 10' },
+  { level: 1, rankTitle: 'Aprendiz', xp: 0, prof: 2, tier: 'Rango 1 · Aprendiz', reward: 'Creación de héroe + Equipo inicial + Habilidades Base' },
+  { level: 2, rankTitle: 'Aventurero', xp: 450, prof: 2, tier: 'Rango 2 · Aventurero', reward: '+PC/PM + Rasgo de Rango 2' },
+  { level: 3, rankTitle: 'Veterano', xp: 1100, prof: 2, tier: 'Rango 3 · Veterano', reward: '+PC/PM + Desbloqueo de Magia Nv.2 / Poder Rango 3' },
+  { level: 4, rankTitle: 'Defensor', xp: 2000, prof: 2, tier: 'Rango 4 · Defensor', reward: '+PC/PM + Mejora de Pilar D20 (+1)' },
+  { level: 5, rankTitle: 'Renombrado', xp: 3200, prof: 3, tier: 'Rango 5 · Renombrado', reward: '+PC/PM + Bono D20 +3 + Poder de Rango 5' },
+  { level: 6, rankTitle: 'Héroe del Reino', xp: 4800, prof: 3, tier: 'Rango 6 · Héroe del Reino', reward: '+PC/PM + Rasgo de Rango 6' },
+  { level: 7, rankTitle: 'Campeón', xp: 6800, prof: 3, tier: 'Rango 7 · Campeón', reward: '+PC/PM + Rasgo de Rango 7' },
+  { level: 8, rankTitle: 'Señor', xp: 9200, prof: 3, tier: 'Rango 8 · Señor', reward: '+PC/PM + Mejora de Pilar D20 (+1)' },
+  { level: 9, rankTitle: 'Leyenda', xp: 12000, prof: 4, tier: 'Rango 9 · Leyenda', reward: '+PC/PM + Bono D20 +4 + Poder de Rango 9' },
+  { level: 10, rankTitle: 'Mito Inmortal', xp: 15500, prof: 4, tier: 'Rango 10 · Mito Inmortal', reward: '+PC/PM + Habilidad Definitiva de Rango 10' },
 ];
 
 // ============================================================================

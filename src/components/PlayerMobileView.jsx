@@ -61,7 +61,18 @@ import {
 } from '../data/citySystem';
 import { OFFICIAL_ALCHEMY_DECK } from '../data/officialCards';
 import { rollWindsOfMagic } from '../data/magicWinds';
-import { FQ_WINDS_OF_MAGIC, FQ_WINDS_OF_CHAOS } from '../data/fetenquestData';
+import {
+  FQ_HEROES,
+  FQ_WINDS_OF_MAGIC,
+  FQ_WINDS_OF_CHAOS,
+  FQ_CHAOS_SPELLS_D20,
+} from '../data/fetenquestData';
+import {
+  FQ_HERO_SHOWCASE_META,
+  FQ_SPELL_SCHOOLS,
+  FQ_HERO_RANKS,
+  FQ_WEAPON_PROPERTIES_GLOSSARY,
+} from '../data/fetenquestExtendedData';
 
 // Enriquece automáticamente cualquier objeto (incluyendo equipo inicial de clase) para que SIEMPRE muestre tipo real, dados y efecto claro
 function enrichGearItem(raw) {
@@ -2301,7 +2312,277 @@ export default function PlayerMobileView({ initialPlayerParam }) {
         })()}
 
         {/* ==================== TAB 3: HABILIDADES Y MAGIA ==================== */}
-        {tab === 'skills' && (
+        {tab === 'skills' && (() => {
+          const fqHero = hero.fqHeroId ? FQ_HEROES.find((h) => h.id === hero.fqHeroId) : null;
+          if (fqHero) {
+            const fqMeta = FQ_HERO_SHOWCASE_META[fqHero.id] || { summary: '', schoolIds: [] };
+            const unlockedMaxSpellLevel = (hero.level || 1) >= 5 ? 3 : (hero.level || 1) >= 3 ? 2 : 1;
+            const fqSchools = (fqMeta.schoolIds || [])
+              .map((sid) => FQ_SPELL_SCHOOLS.find((s) => s.id === sid))
+              .filter((sc) => sc && sc.level <= unlockedMaxSpellLevel);
+            const fqRanks = FQ_HERO_RANKS[fqHero.id] || [];
+            const isChaosRoller = fqHero.id === 'fq_hechicero_caos' || fqHero.id === 'fq_guerrero_caos';
+            const rolledChaos = Array.isArray(hero.rolledChaosSpells) ? hero.rolledChaosSpells : [];
+
+            const rollChaosForPhone = async (count) => {
+              const picked = [];
+              const seen = new Set();
+              let guard = 0;
+              while (picked.length < count && guard < 100) {
+                guard += 1;
+                const r = Math.floor(Math.random() * 20) + 1;
+                const sp = FQ_CHAOS_SPELLS_D20.find((x) => r >= x.min && r <= x.max) || FQ_CHAOS_SPELLS_D20[0];
+                if (!seen.has(sp.name)) {
+                  seen.add(sp.name);
+                  picked.push({
+                    id: `chaos_${sp.range}_${r}`,
+                    name: sp.name,
+                    school: 'Magia del Caos',
+                    spellLevel: sp.level === 'Nv.3' ? 3 : 2,
+                    costPM: 0,
+                    dice: 0,
+                    desc: sp.text,
+                    usesLabel: sp.uses,
+                    rolledD20: r,
+                  });
+                }
+              }
+              await pushHeroUpdate({ ...hero, rolledChaosSpells: picked });
+              showToast(`🎲 Sorteados ${picked.length} Hechizos del Caos para esta misión.`);
+            };
+
+            return (
+              <div className="space-y-4">
+                {/* Habilidades Exactas de FetenQuest para este Héroe */}
+                <div className="grimoire-panel rounded-2xl p-4 border-emerald-600/50 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                      ⚡ Habilidades de {fqHero.name.split('/')[0].trim()}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUsesLeft({});
+                        setCooldowns({});
+                        await pushHeroUpdate({ ...hero, usesLeft: {}, cooldowns: {}, usedSpells: [] });
+                        showToast('✨ Usos y hechizos reiniciados para nueva misión.');
+                      }}
+                      className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] font-bold text-amber-300 cursor-pointer"
+                    >
+                      🔄 Nueva Misión
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {(fqHero.abilities || []).map((ab, idx) => {
+                      const abKey = `fqab_${fqHero.id}_${idx}`;
+                      const isPerQuest = ab.usageType === 'per_quest' || ab.usageType === 'per_quest_recharge';
+                      const isPassive = ab.usageType === 'passive' || ab.usageType === 'setup';
+                      const rem = usesLeft[abKey] !== undefined ? usesLeft[abKey] : isPerQuest ? 1 : null;
+                      const spent = isPerQuest && rem <= 0;
+
+                      return (
+                        <div key={abKey} className={`p-3 rounded-xl border space-y-1.5 text-xs ${spent ? 'bg-slate-950/60 border-slate-800 opacity-65' : 'bg-slate-950/90 border-emerald-800/50'}`}>
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <strong className="text-emerald-200">{ab.name}</strong>
+                            {ab.usage && (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-amber-500/40 text-amber-200 text-[10px] font-bold">
+                                {ab.usage}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-200 leading-snug">{ab.text}</p>
+                          {!isPassive && (
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={spent}
+                                onClick={async () => {
+                                  const nextUses = isPerQuest ? { ...usesLeft, [abKey]: Math.max(0, rem - 1) } : usesLeft;
+                                  if (isPerQuest) setUsesLeft(nextUses);
+                                  await pushHeroUpdate({ ...hero, usesLeft: nextUses });
+                                  await notifyDMAction({
+                                    abilityName: `${ab.name} (${fqHero.name.split('/')[0].trim()})`,
+                                    attackDice: 0,
+                                    description: ab.text,
+                                  });
+                                  showToast(`⚡ Activaste ${ab.name}`);
+                                }}
+                                className="flex-1 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
+                              >
+                                {spent ? '✓ Usada este reto' : '⚡ Activar y Avisar al DM'}
+                              </button>
+                              {ab.usageType === 'per_quest_recharge' && spent && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const nextUses = { ...usesLeft, [abKey]: 1 };
+                                    setUsesLeft(nextUses);
+                                    await pushHeroUpdate({ ...hero, usesLeft: nextUses });
+                                    showToast(`♻️ ¡${ab.name} recargada!`);
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-600 text-black font-black text-[10px] cursor-pointer"
+                                >
+                                  ♻️ Recargar
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Tirador de Hechizos del Caos (Hechicero del Caos / Guerrero del Caos Tzeentch) */}
+                {isChaosRoller && (
+                  <div className="grimoire-panel rounded-2xl p-4 border-rose-600/60 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-black uppercase text-rose-300">
+                        💀 Hechizos del Caos ({fqHero.id === 'fq_hechicero_caos' ? '4D20' : '2D20 Tzeentch'})
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => rollChaosForPhone(fqHero.id === 'fq_hechicero_caos' ? 4 : 2)}
+                        className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-[11px] cursor-pointer"
+                      >
+                        🎲 Sortear Hechizos
+                      </button>
+                    </div>
+                    {rolledChaos.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        Pulsa Sortear al inicio de la misión para determinar tus Hechizos del Caos al azar.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {rolledChaos.map((sp) => {
+                          const used = usedSpells.includes(sp.id);
+                          return (
+                            <div key={sp.id} className={`p-3 rounded-xl border space-y-1 text-xs ${used ? 'bg-slate-950/50 border-slate-800 opacity-60' : 'bg-rose-950/25 border-rose-700/50'}`}>
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-rose-200">[D20:{sp.rolledD20}] {sp.name}</strong>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-amber-300 font-bold">
+                                  Nv.{sp.spellLevel}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-sky-300 font-semibold">📊 {sp.usesLabel}</div>
+                              <p className="text-[11px] text-slate-200 leading-snug">{sp.desc}</p>
+                              <button
+                                type="button"
+                                disabled={used}
+                                onClick={() => castSpell(sp)}
+                                className="w-full mt-1 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
+                              >
+                                {used ? '✓ Usado' : '✨ Lanzar (Vientos Magia + Caos)'}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Escuelas de Hechizos Oficiales de FetenQuest para este Héroe */}
+                {fqSchools.length > 0 && (
+                  <div className="grimoire-panel rounded-2xl p-4 border-purple-600/50 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-black uppercase text-purple-300">
+                        ✨ Hechizos ({fqHero.magicSaber || 'Magia'})
+                      </h3>
+                      <span className="text-[10px] text-amber-300 font-bold">
+                        Vientos 2D6 automáticos
+                      </span>
+                    </div>
+                    {fqSchools.map((sc) => (
+                      <div key={sc.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between border-b border-slate-800 pb-1">
+                          <strong className="text-xs text-purple-200">{sc.name}</strong>
+                          <span className="text-[10px] text-amber-300 font-bold">Nv.{sc.level}</span>
+                        </div>
+                        {sc.spells.map((sp) => {
+                          const spId = `fqsp_${sc.id}_${sp.name}`;
+                          const maxUses = sc.level === 1 ? 3 : sc.level === 2 ? 2 : 1;
+                          const usedCount = Number(spellRepeats[spId] || 0);
+                          const isExhausted = usedCount >= maxUses;
+                          const needsPM = usedCount >= 1;
+                          return (
+                            <div key={spId} className={`p-2.5 rounded-xl border space-y-1 text-xs ${isExhausted ? 'bg-slate-950/50 border-slate-800 opacity-55' : 'bg-slate-950/90 border-purple-900/50'}`}>
+                              <div className="flex items-center justify-between gap-1.5">
+                                <strong className="text-sky-200">{sp.name}</strong>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-950 text-amber-200 font-bold">
+                                  Usos: {maxUses - usedCount}/{maxUses}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-300 leading-snug">{sp.text}</p>
+                              <button
+                                type="button"
+                                disabled={isExhausted}
+                                onClick={async () => {
+                                  const nextRep = { ...spellRepeats, [spId]: usedCount + 1 };
+                                  setSpellRepeats(nextRep);
+                                  await castSpell({
+                                    id: `${spId}_${usedCount}`,
+                                    name: sp.name,
+                                    school: sc.name,
+                                    spellLevel: sc.level,
+                                    costPM: needsPM ? 1 : 0,
+                                    dice: 0,
+                                    desc: sp.text,
+                                  });
+                                  await pushHeroUpdate({ ...hero, spellRepeats: nextRep });
+                                }}
+                                className="w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
+                              >
+                                {isExhausted
+                                  ? '✓ Agotado este reto'
+                                  : needsPM
+                                    ? '✨ Repetir (1 PM · Vientos 2D6)'
+                                    : '✨ Lanzar Gratis (Vientos 2D6)'}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Progresión por Rangos (Nivel / XP) — SIN SPOILERS DE RANGOS FUTUROS */}
+                <div className="grimoire-panel rounded-2xl p-4 space-y-2">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <TrendingUp className="w-4 h-4" /> Tus Rangos (Rango Actual: {hero.level || 1})
+                  </h3>
+                  <div className="space-y-1.5 text-xs">
+                    {LEVEL_TABLE.map((r, idx) => {
+                      const unlocked = r.level <= (hero.level || 1);
+                      return (
+                        <div
+                          key={r.level}
+                          className={`p-2.5 rounded-xl border flex items-start gap-2 ${
+                            unlocked
+                              ? 'bg-emerald-950/30 border-emerald-700/50 text-stone-100'
+                              : 'bg-stone-950/60 border-stone-800/70 text-stone-500'
+                          }`}
+                        >
+                          <span className={`font-bold shrink-0 ${unlocked ? 'text-emerald-400' : 'text-stone-600'}`}>
+                            {unlocked ? '✓' : '🔒'} R{r.level} · {r.rankTitle}
+                          </span>
+                          <span className="leading-snug text-[11px]">
+                            {unlocked
+                              ? fqRanks[idx] || r.reward
+                              : `Secreto — Se desbloquea al alcanzar ${r.xp} XP.`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          return (
           <div className="space-y-4">
             {/* Preparación de Misión: Intercambiar Escuelas de Hechizos o Técnicas de Combate */}
             {(() => {
@@ -2804,13 +3085,43 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* ==================== TAB 4: GUÍA ÚNICA DE TU PERSONAJE Y REGLAS ==================== */}
         {tab === 'guide' && (
           <div className="space-y-4 text-xs leading-relaxed">
-            {/* Guía Personalizada Exclusiva para la Clase de este Héroe */}
-            {CLASS_PERSONAL_GUIDES[hero.classId] && (
+            {/* Guía Exacta del Héroe (FetenQuest si tiene fqHeroId, o clásica si es heredado) */}
+            {hero.fqHeroId && FQ_HERO_SHOWCASE_META[hero.fqHeroId] ? (() => {
+              const fqH = FQ_HEROES.find((h) => h.id === hero.fqHeroId);
+              const meta = FQ_HERO_SHOWCASE_META[hero.fqHeroId];
+              return (
+                <div className="space-y-3">
+                  <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-amber-500/60 bg-amber-950/20">
+                    <h3 className="font-display text-base font-bold text-amber-300">
+                      ⚔️ Tu Héroe: {fqH?.name || hero.className}
+                    </h3>
+                    <p className="text-stone-100 font-semibold">{meta.summary}</p>
+                    <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-700/50 text-rose-100">
+                      <strong>🚫 Restricciones ({fqH?.size || 'Normal'}):</strong> {fqH?.restrictions || hero.restrictions}
+                    </div>
+                  </div>
+                  <div className="grimoire-panel rounded-2xl p-4 space-y-2">
+                    <h3 className="font-display text-sm font-bold text-amber-300">
+                      📖 Propiedades de Armas y Armaduras
+                    </h3>
+                    <div className="space-y-1.5">
+                      {FQ_WEAPON_PROPERTIES_GLOSSARY.map((gp) => (
+                        <div key={gp.tag} className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 text-[11px]">
+                          <strong className="text-amber-200">{gp.icon} {gp.tag}:</strong>{' '}
+                          <span className="text-slate-300">{gp.desc}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })() : CLASS_PERSONAL_GUIDES[hero.classId] ? (
               <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-amber-500/60 bg-amber-950/20">
                 <h3 className="font-display text-base font-bold text-amber-300">
                   ⚔️ Cómo Jugar tu {hero.className}
@@ -2826,7 +3137,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   <strong>💡 Consejo Pro:</strong> {CLASS_PERSONAL_GUIDES[hero.classId].proTip}
                 </p>
               </div>
-            )}
+            ) : null}
 
             <div className="grimoire-panel rounded-2xl p-4 space-y-2">
               <h3 className="font-display text-base font-bold text-amber-300 flex items-center gap-1.5">
