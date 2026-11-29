@@ -428,6 +428,57 @@ function findEquipConflicts(targetItem, enrichedInventory) {
   return { targetSlot, conflicts: [], pickOneToReplace: false };
 }
 
+// Detecta si un objeto equipado tiene una habilidad activa utilizable (ej. Báculo de Ceniza Arcana: recargar 1 hechizo sin PM 1 vez/misión)
+function getItemActivePower(item) {
+  if (!item || item.isConsumable) return null;
+  const txt = `${item.name || ''} ${item.effectText || ''} ${item.effect || ''} ${item.traits || ''} ${(item.properties || []).join(' ')}`.toLowerCase();
+  if (
+    txt.includes('recargar 1 uso') ||
+    txt.includes('recarga 1 uso') ||
+    txt.includes('recarga hechizo') ||
+    txt.includes('báculo de ceniza') ||
+    txt.includes('báculo mágico') ||
+    txt.includes('baculo magico')
+  ) {
+    return {
+      kind: 'recharge_spell',
+      key: `item_active_${item.id}`,
+      maxPerMission: 1,
+      icon: '🪄',
+      label: 'Recargar 1 Hechizo sin PM',
+      badge: '1 vez por misión',
+    };
+  }
+  if (txt.includes('robo de vida') || txt.includes('recuperas 1 punto de cuerpo')) {
+    return {
+      kind: 'heal_1pc',
+      key: `item_active_${item.id}`,
+      maxPerMission: null,
+      icon: '🩸',
+      label: 'Activar Robo de Vida (+1 PC al abatir)',
+      badge: '1 vez por combate',
+    };
+  }
+  if (
+    txt.includes('1 vez por misión') ||
+    txt.includes('1 vez por mision') ||
+    txt.includes('1 vez por reto') ||
+    txt.includes('una vez por misión') ||
+    txt.includes('una vez por mision') ||
+    txt.includes('una vez por reto')
+  ) {
+    return {
+      kind: 'generic_once',
+      key: `item_active_${item.id}`,
+      maxPerMission: 1,
+      icon: '⚡',
+      label: 'Activar Habilidad de Equipo',
+      badge: '1 vez por misión',
+    };
+  }
+  return null;
+}
+
 // Verifica si un héroe (por su clase oficial de FetenQuest 4.1) puede equipar un objeto según sus restricciones
 function checkCanEquip(item, heroOrClassId) {
   const heroObj = typeof heroOrClassId === 'object' && heroOrClassId !== null ? heroOrClassId : { classId: heroOrClassId };
@@ -553,6 +604,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [allyTargetId, setAllyTargetId] = useState('');
   const [tradeItemId, setTradeItemId] = useState(null);
   const [equipConfirmModal, setEquipConfirmModal] = useState(null); // { item, targetSlot, conflicts, pickOneToReplace }
+  const [itemSpellRechargeModal, setItemSpellRechargeModal] = useState(null); // { item, power }
   const [tradeTargetId, setTradeTargetId] = useState('');
   const [craftRollInput, setCraftRollInput] = useState('');
   const [craftOutcome, setCraftOutcome] = useState(null);
@@ -1064,6 +1116,83 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     pushHeroUpdate({ ...hero, inventory: nextInv });
     showToast(`🔄 Equipado: ${equipConfirmModal.item.name}`);
     setEquipConfirmModal(null);
+  };
+
+  // Activa la habilidad especial de un arma/objeto equipado (respetando límite de 1 vez por misión)
+  const triggerEquippedItemPower = async (item, power) => {
+    if (!item || !power) return;
+    const rem = power.maxPerMission !== null
+      ? (usesLeft[power.key] !== undefined ? usesLeft[power.key] : power.maxPerMission)
+      : null;
+
+    if (rem !== null && rem <= 0) {
+      showToast(`⚠️ Ya usaste la habilidad de ${item.name} en esta misión (0/${power.maxPerMission}).`);
+      return;
+    }
+
+    if (power.kind === 'recharge_spell') {
+      const spentFq = Object.entries(spellRepeats || {}).filter(([, cnt]) => Number(cnt) > 0);
+      const spentClassic = Array.isArray(hero.usedSpells) ? hero.usedSpells : [];
+      if (spentFq.length === 0 && spentClassic.length === 0) {
+        showToast('✨ Todos tus hechizos están al máximo todavía (no se gastó el uso del arma).');
+        return;
+      }
+      setItemSpellRechargeModal({ item, power });
+      return;
+    }
+
+    if (power.kind === 'heal_1pc') {
+      const curPC = hero.currentPC ?? effectiveMaxPC;
+      if (curPC >= effectiveMaxPC) {
+        showToast('❤️ Ya tienes todos tus Puntos de Cuerpo al máximo.');
+        return;
+      }
+      const nextPC = Math.min(effectiveMaxPC, curPC + 1);
+      await pushHeroUpdate({ ...hero, currentPC: nextPC });
+      notifyDMAction({
+        kind: 'item_power',
+        title: `${item.name}: +1 PC`,
+        detail: `${hero.name} activó ${item.name} y recuperó +1 PC (${nextPC}/${effectiveMaxPC}).`,
+      });
+      showToast(`🩸 ${item.name}: recuperaste +1 PC (${nextPC}/${effectiveMaxPC}).`);
+      return;
+    }
+
+    const nextUses = power.maxPerMission !== null ? { ...usesLeft, [power.key]: Math.max(0, rem - 1) } : usesLeft;
+    if (power.maxPerMission !== null) setUsesLeft(nextUses);
+    await pushHeroUpdate({ ...hero, usesLeft: nextUses });
+    notifyDMAction({
+      kind: 'item_power',
+      title: `Habilidad de ${item.name}`,
+      detail: `${hero.name} activó la habilidad de ${item.name} (${power.badge}).`,
+    });
+    showToast(`⚡ Activada habilidad de ${item.name} (${power.badge}).`);
+  };
+
+  const executeItemSpellRecharge = async (mode, spellKey, displayName) => {
+    if (!itemSpellRechargeModal) return;
+    const { item, power } = itemSpellRechargeModal;
+    const rem = usesLeft[power.key] !== undefined ? usesLeft[power.key] : (power.maxPerMission || 1);
+    const nextUses = { ...usesLeft, [power.key]: Math.max(0, rem - 1) };
+    setUsesLeft(nextUses);
+
+    if (mode === 'fq') {
+      const cur = Number(spellRepeats[spellKey] || 0);
+      const nextRep = { ...spellRepeats, [spellKey]: Math.max(0, cur - 1) };
+      setSpellRepeats(nextRep);
+      await pushHeroUpdate({ ...hero, usesLeft: nextUses, spellRepeats: nextRep });
+    } else {
+      const nextUsed = (hero.usedSpells || []).filter((id) => id !== spellKey);
+      await pushHeroUpdate({ ...hero, usesLeft: nextUses, usedSpells: nextUsed });
+    }
+
+    notifyDMAction({
+      kind: 'item_power',
+      title: `${item.name}: Recarga sin PM`,
+      detail: `${hero.name} usó ${item.name} (1/misión) para recargar 1 uso de "${displayName}" sin gastar PM.`,
+    });
+    showToast(`🪄 ¡${displayName} recargado (+1 uso sin gastar PM)! (${item.name}: 0/1 esta misión)`);
+    setItemSpellRechargeModal(null);
   };
 
   const transferItemToAlly = async (itemId, targetId) => {
@@ -2336,6 +2465,31 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   </div>
                 )}
 
+                {it.equipped && (() => {
+                  const activePower = getItemActivePower(it);
+                  if (!activePower) return null;
+                  const rem = activePower.maxPerMission !== null
+                    ? (usesLeft[activePower.key] !== undefined ? usesLeft[activePower.key] : activePower.maxPerMission)
+                    : null;
+                  const exhausted = rem !== null && rem <= 0;
+                  return (
+                    <button
+                      type="button"
+                      disabled={exhausted}
+                      onClick={() => triggerEquippedItemPower(it, activePower)}
+                      className={`w-full py-2 px-3 rounded-xl text-xs font-black cursor-pointer transition ${
+                        exhausted
+                          ? 'bg-stone-900 border border-stone-700 text-stone-500 cursor-not-allowed'
+                          : 'bg-purple-700 hover:bg-purple-600 text-white shadow'
+                      }`}
+                    >
+                      {exhausted
+                        ? `✓ ${activePower.label} — Usada esta misión (0/${activePower.maxPerMission})`
+                        : `${activePower.icon} ${activePower.label} (${rem !== null ? `${rem}/${activePower.maxPerMission} · ` : ''}${activePower.badge})`}
+                    </button>
+                  );
+                })()}
+
                 <div className="flex flex-wrap gap-2 pt-1">
                   {!it.isConsumable && compat.ok && (
                     <button
@@ -2779,8 +2933,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       onClick={async () => {
                         setUsesLeft({});
                         setCooldowns({});
-                        await pushHeroUpdate({ ...hero, usesLeft: {}, cooldowns: {}, usedSpells: [] });
-                        showToast('✨ Usos y hechizos reiniciados para nueva misión.');
+                        setSpellRepeats({});
+                        await pushHeroUpdate({ ...hero, usesLeft: {}, cooldowns: {}, spellRepeats: {}, usedSpells: [] });
+                        showToast('✨ Usos de habilidades, equipo y hechizos reiniciados para nueva misión.');
                       }}
                       className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[10px] font-bold text-amber-300 cursor-pointer"
                     >
@@ -2936,6 +3091,50 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                         Vientos 2D6 automáticos
                       </span>
                     </div>
+
+                    {/* Acceso directo a habilidades de armas equipadas que recargan hechizos (ej. Báculo de Ceniza Arcana / Báculo Mágico) */}
+                    {(() => {
+                      const rechargeItems = (hero.inventory || [])
+                        .map(enrichGearItem)
+                        .filter((it) => it.equipped)
+                        .map((it) => ({ it, power: getItemActivePower(it) }))
+                        .filter(({ power }) => power && power.kind === 'recharge_spell');
+                      if (rechargeItems.length === 0) return null;
+                      return (
+                        <div className="space-y-1.5">
+                          {rechargeItems.map(({ it, power }) => {
+                            const rem = usesLeft[power.key] !== undefined ? usesLeft[power.key] : power.maxPerMission;
+                            const exhausted = rem <= 0;
+                            return (
+                              <div
+                                key={it.id}
+                                className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/60 flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <div className="text-[11px]">
+                                  <div className="font-black text-amber-200">🪄 {it.name}</div>
+                                  <div className="text-[10px] text-stone-300">
+                                    Recarga 1 uso gastado de cualquier hechizo sin gastar PM ({rem}/{power.maxPerMission} esta misión).
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={exhausted}
+                                  onClick={() => triggerEquippedItemPower(it, power)}
+                                  className={`px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer ${
+                                    exhausted
+                                      ? 'bg-stone-900 text-stone-500 cursor-not-allowed'
+                                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow'
+                                  }`}
+                                >
+                                  {exhausted ? '✓ Usado (0/1)' : '✨ Recargar sin PM'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+
                     {fqSchools.map((sc) => (
                       <div key={sc.id} className="space-y-1.5">
                         <div className="flex items-center justify-between border-b border-slate-800 pb-1">
@@ -4655,6 +4854,79 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       })()}
 
       {/* ==================== MODAL HISTORIAL DEL BUZÓN (EVENTOS Y BOTINES RECIBIDOS) ==================== */}
+      {/* ==================== MODAL DE RECARGA DE HECHIZO POR ARMA (EJ. BÁCULO DE CENIZA ARCANA · 1 VEZ/MISIÓN) ==================== */}
+      {itemSpellRechargeModal && (() => {
+        const spentFq = Object.entries(spellRepeats || {})
+          .filter(([, cnt]) => Number(cnt) > 0)
+          .map(([spKey, cnt]) => {
+            const parts = spKey.split('_');
+            const spellName = parts.length >= 3 ? parts.slice(2).join('_') : spKey;
+            return { mode: 'fq', key: spKey, name: spellName, spent: Number(cnt) };
+          });
+        const spentClassic = (hero.usedSpells || []).map((id) => ({
+          mode: 'classic',
+          key: id,
+          name: id,
+          spent: 1,
+        }));
+        const allSpent = [...spentFq, ...spentClassic];
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setItemSpellRechargeModal(null)}
+          >
+            <div
+              className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl bg-stone-950 border-2 border-purple-500/80 p-5 space-y-3.5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2 border-b border-stone-800 pb-2.5">
+                <div>
+                  <div className="text-[10px] font-black uppercase tracking-widest text-purple-300">
+                    🪄 Habilidad de Arma · 1 vez por misión
+                  </div>
+                  <h3 className="font-display text-lg font-black text-white">
+                    {itemSpellRechargeModal.item.name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setItemSpellRechargeModal(null)}
+                  className="px-2.5 py-1 rounded-lg bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="text-xs text-stone-300">
+                Elige el hechizo al que deseas devolverle <strong>+1 uso gratis sin gastar PM</strong>:
+              </p>
+              <div className="space-y-2">
+                {allSpent.map((sp) => (
+                  <button
+                    key={sp.key}
+                    type="button"
+                    onClick={() => executeItemSpellRecharge(sp.mode, sp.key, sp.name)}
+                    className="w-full py-2.5 px-3.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-black text-xs text-left flex items-center justify-between gap-2 cursor-pointer shadow"
+                  >
+                    <span>✨ {sp.name}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 text-amber-200">
+                      +1 uso gratis
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setItemSpellRechargeModal(null)}
+                className="w-full py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-bold cursor-pointer"
+              >
+                ✕ Cancelar
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ==================== MODAL DE CONFIRMACIÓN DE REEMPLAZO DE EQUIPO (RANURAS) ==================== */}
       {equipConfirmModal && (
         <div
