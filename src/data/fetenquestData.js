@@ -865,8 +865,8 @@ export const FQ_CHAOS_SPELLS_D20 = [
     max: 13,
     level: 'Nv.3',
     uses: '1 único uso/reto (no repetible)',
-    name: 'Invocar No-Muertos / Orcos',
-    text: 'Conjura aliados alrededor del lanzador (1D6). No-Muertos: 1–2 = 4 Esqueletos · 3–4 = 3 Esqueletos y 2 Zombis · 5–6 = 2 Zombis y 2 Momias. Orcos: 1–3 = 4 Orcos · 4–5 = 5 Orcos · 6 = 6 Orcos.',
+    name: 'Invocar No-Muertos (o Invocar Orcos)',
+    text: 'Elige UNO de los dos hechizos al obtenerlo (1D6): • Invocar No-Muertos: 1–2 = 4 Esqueletos · 3–4 = 3 Esqueletos y 2 Zombis · 5–6 = 2 Zombis y 2 Momias. • Invocar Orcos: 1–3 = 4 Orcos · 4–5 = 5 Orcos · 6 = 6 Orcos.',
   },
   {
     range: '14',

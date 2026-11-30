@@ -937,8 +937,8 @@ export const FQ_HERO_SHOWCASE_META = {
     schoolIds: ['plegarias1', 'plegarias2'],
   },
   fq_vampiro: {
-    summary: 'Depredador nocturno que se cura al dar golpes de gracia, sacrifica sangre propia para ganar hasta +2 DC de ataque y puede dominar Nigromancia incluso con armadura metálica.',
-    schoolIds: ['nigromancia1', 'nigromancia2'],
+    summary: 'Depredador nocturno que se cura al dar golpes de gracia, sacrifica sangre propia para ganar hasta +2 DC de ataque y puede dominar Nigromancia sacrificando PC máximos antes del reto (sin penalización por armadura metálica).',
+    schoolIds: [],
   },
 };
 

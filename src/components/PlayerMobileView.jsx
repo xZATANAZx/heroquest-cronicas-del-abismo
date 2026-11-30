@@ -632,8 +632,13 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [equipConfirmModal, setEquipConfirmModal] = useState(null); // { item, targetSlot, conflicts, pickOneToReplace }
   const [itemSpellRechargeModal, setItemSpellRechargeModal] = useState(null); // { item, power }
   const [lastActionUndo, setLastActionUndo] = useState(null); // Snapshot para revertir activaciones accidentales con sus penalizaciones
-  // Estados interactivos de entrada a Ciudad (Vampiro: caza de sangre; Caos/No-Muerto: guardia; Matador: 20 MO)
+  // Estados interactivos de entrada a Ciudad (Vampiro: Sed de Sangre en Posada; Caos/No-Muerto: Guardia; Matador: 20 MO)
   const [citySpecialCheck, setCitySpecialCheck] = useState({ status: 'pending', logs: [], huntedBeasts: false });
+
+  // Reiniciar el estado de guardia/expulsión SIEMPRE que la Ciudad se cierre o se vuelva a abrir (nueva visita)
+  useEffect(() => {
+    setCitySpecialCheck({ status: 'pending', logs: [], huntedBeasts: false });
+  }, [cityOpen, cityVisitId]);
   const [tradeTargetId, setTradeTargetId] = useState('');
   const [craftRollInput, setCraftRollInput] = useState('');
   const [craftOutcome, setCraftOutcome] = useState(null);
@@ -3061,15 +3066,31 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             const fqSchools = (fqMeta.schoolIds || [])
               .map((sid) => FQ_SPELL_SCHOOLS.find((s) => s.id === sid))
               .filter((sc) => sc && sc.level <= unlockedMaxSpellLevel);
-            // Si es Vampiro y sacrificó PC máx. con "Afín a la Nigromancia", mostrar sus hechizos de Nigromancia Nv.1 elegidos
+            // Si es Vampiro y eligió hechizos con "Afín a la Nigromancia", mostrar SOLO los que él seleccionó
             const vampireNecroNames = Array.isArray(hero.vampireNecroSpells) ? hero.vampireNecroSpells : [];
-            const necroSchoolBase = FQ_SPELL_SCHOOLS.find((s) => s.id === 'nigromancia_1' || s.name.toLowerCase().includes('nigromancia'));
-            if (fqHero.id === 'fq_vampiro' && vampireNecroNames.length > 0 && necroSchoolBase) {
-              fqSchools.push({
-                ...necroSchoolBase,
-                name: 'Nigromancia Nv.1 (Afín a la Nigromancia · Sin penal. Metal)',
-                spells: necroSchoolBase.spells.filter((sp) => vampireNecroNames.includes(sp.name)),
-              });
+            const necroSchoolLv1 = FQ_SPELL_SCHOOLS.find((s) => s.id === 'nigromancia1');
+            const necroSchoolLv2 = FQ_SPELL_SCHOOLS.find((s) => s.id === 'nigromancia2');
+            const vampireAvailableNecroSpells = [
+              ...(necroSchoolLv1?.spells || []).map((sp) => ({ ...sp, level: 1 })),
+              ...((hero.level || 1) >= 5 ? (necroSchoolLv2?.spells || []).map((sp) => ({ ...sp, level: 2 })) : []),
+            ];
+            if (fqHero.id === 'fq_vampiro' && vampireNecroNames.length > 0) {
+              const chosenLv1 = (necroSchoolLv1?.spells || []).filter((sp) => vampireNecroNames.includes(sp.name));
+              const chosenLv2 = (necroSchoolLv2?.spells || []).filter((sp) => vampireNecroNames.includes(sp.name));
+              if (chosenLv1.length > 0 && necroSchoolLv1) {
+                fqSchools.push({
+                  ...necroSchoolLv1,
+                  name: 'Nigromancia Nv.1 (Afín a la Nigromancia · Sin penal. Metal)',
+                  spells: chosenLv1,
+                });
+              }
+              if (chosenLv2.length > 0 && necroSchoolLv2) {
+                fqSchools.push({
+                  ...necroSchoolLv2,
+                  name: 'Nigromancia Nv.2 (Afín a la Nigromancia · Sin penal. Metal)',
+                  spells: chosenLv2,
+                });
+              }
             }
             const fqRanks = FQ_HERO_RANKS[fqHero.id] || [];
             const isChaosRoller = fqHero.id === 'fq_hechicero_caos' || fqHero.id === 'fq_guerrero_caos';
@@ -3085,14 +3106,23 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 const sp = FQ_CHAOS_SPELLS_D20.find((x) => r >= x.min && r <= x.max) || FQ_CHAOS_SPELLS_D20[0];
                 if (!seen.has(sp.name)) {
                   seen.add(sp.name);
+                  let finalName = sp.name;
+                  let finalDesc = sp.text;
+                  if (r === 13) {
+                    const pickUndead = Math.random() < 0.5;
+                    finalName = pickUndead ? 'Invocar No-Muertos' : 'Invocar Orcos';
+                    finalDesc = pickUndead
+                      ? 'Conjura un grupo de Muertos Vivientes alrededor del lanzador (1D6): 1–2 = 4 Esqueletos · 3–4 = 3 Esqueletos y 2 Zombis · 5–6 = 2 Zombis y 2 Momias.'
+                      : 'Conjura un grupo de Orcos alrededor del lanzador (1D6): 1–3 = 4 Orcos · 4–5 = 5 Orcos · 6 = 6 Orcos.';
+                  }
                   picked.push({
                     id: `chaos_${sp.range}_${r}`,
-                    name: sp.name,
+                    name: finalName,
                     school: 'Magia del Caos',
                     spellLevel: sp.level === 'Nv.3' ? 3 : 2,
                     costPM: 0,
                     dice: 0,
-                    desc: sp.text,
+                    desc: finalDesc,
                     usesLabel: sp.uses,
                     rolledD20: r,
                   });
@@ -3235,120 +3265,106 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   </div>
                 </div>
 
-                {/* Panel Interactivo Exclusivo del VAMPIRO: La Sangre es Poder + Afín a la Nigromancia */}
-                {fqHero.id === 'fq_vampiro' && (() => {
+                {/* Selector Oficial de AFÍN A LA NIGROMANCIA (Vampiro: elige qué hechizos tomar sacrificando PC máx., mín. 4 PC máx.) */}
+                {fqHero.id === 'fq_vampiro' && vampireAvailableNecroSpells.length > 0 && (() => {
                   const curPC = hero.currentPC ?? effectiveMaxPC;
-                  const maxOverhealPC = effectiveMaxPC + 2;
+                  const baseMaxPC = hero.maxPC || 6;
                   const sacrificedCount = vampireNecroNames.length;
-                  const canSacrificeMore = (hero.maxPC || 6) > 4;
-                  const allNecroSpells = necroSchoolBase?.spells || [];
+                  const remainingSacrifices = Math.max(0, baseMaxPC - 4);
                   return (
-                    <div className="grimoire-panel rounded-2xl p-4 border-rose-600/60 bg-rose-950/20 space-y-3 text-xs">
-                      <div className="font-black uppercase tracking-wider text-rose-300">
-                        🩸 Poderes Vampíricos Interactivos
-                      </div>
-
-                      {/* La Sangre es Poder */}
-                      <div className="p-3 rounded-xl bg-black/40 border border-rose-800/50 space-y-2">
-                        <div className="font-bold text-rose-200">
-                          La Sangre es Poder (PC actuales: {curPC} · máx. temporal: {maxOverhealPC})
+                    <div className="grimoire-panel rounded-2xl p-4 border-purple-600/60 bg-purple-950/20 space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-800/50 pb-2">
+                        <div>
+                          <div className="font-black uppercase tracking-wider text-purple-200">
+                            💀 Afín a la Nigromancia (Antes de cada reto)
+                          </div>
+                          <div className="text-[11px] text-amber-200 font-bold mt-0.5">
+                            PC Máximos actuales: {baseMaxPC} · Puedes sacrificar hasta {remainingSacrifices} PC más (mínimo 4 PC máx.)
+                          </div>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {sacrificedCount > 0 && (
                           <button
                             type="button"
-                            disabled={curPC >= maxOverhealPC}
                             onClick={async () => {
-                              saveUndoSnapshot('La Sangre es Poder (+1 PC)');
-                              const nextPC = Math.min(maxOverhealPC, curPC + 1);
-                              await pushHeroUpdate({ ...hero, currentPC: nextPC });
-                              showToast(`🩸 Golpe de gracia: recuperas +1 PC (${nextPC}/${effectiveMaxPC}, máx +2).`);
-                            }}
-                            className="py-2 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
-                          >
-                            🩸 Beber Sangre (+1 PC · máx +2)
-                          </button>
-                          <button
-                            type="button"
-                            disabled={curPC <= 1}
-                            onClick={async () => {
-                              saveUndoSnapshot('Sacrificar 1 PC (+1 DC ataque)');
-                              const nextPC = Math.max(1, curPC - 1);
-                              await pushHeroUpdate({ ...hero, currentPC: nextPC });
-                              await notifyDMAction({
-                                abilityName: 'La Sangre es Poder (−1 PC → +1 DC Ataque)',
-                                attackDice: 1,
-                                description: `${hero.name} sacrificó 1 PC antes de atacar para añadir +1 DC adicional (máx. 2 PC por ataque).`,
+                              await pushHeroUpdate({
+                                ...hero,
+                                maxPC: baseMaxPC + sacrificedCount,
+                                currentPC: Math.min(baseMaxPC + sacrificedCount, curPC + sacrificedCount),
+                                vampireNecroSpells: [],
                               });
-                              showToast(`⚔️ Sacrificaste 1 PC (${nextPC} PC): añade +1 DC a tu tirada de ataque.`);
+                              showToast(`↩️ Restaurados +${sacrificedCount} PC máximos (hechizos de Nigromancia devueltos).`);
                             }}
-                            className="py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-slate-950 font-black text-[11px] cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 text-[10px] font-black cursor-pointer"
                           >
-                            ⚔️ Sacrificar 1 PC (+1 DC ataque)
+                            ↩️ Reiniciar selección (+{sacrificedCount} PC máx.)
                           </button>
-                        </div>
+                        )}
                       </div>
-
-                      {/* Afín a la Nigromancia (Antes de empezar el reto) */}
-                      {allNecroSpells.length > 0 && (
-                        <div className="p-3 rounded-xl bg-black/40 border border-purple-700/50 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-purple-200">
-                              💀 Afín a la Nigromancia (Pre-Reto · Mín. 4 PC máx.)
-                            </span>
-                            {sacrificedCount > 0 && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await pushHeroUpdate({
-                                    ...hero,
-                                    maxPC: (hero.maxPC || 6) + sacrificedCount,
-                                    currentPC: Math.min((hero.maxPC || 6) + sacrificedCount, curPC + sacrificedCount),
-                                    vampireNecroSpells: [],
-                                  });
-                                  showToast(`↩️ Restaurados +${sacrificedCount} PC máximos (hechizos de Nigromancia devueltos).`);
-                                }}
-                                className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-bold cursor-pointer"
-                              >
-                                ↩️ Restaurar PC
-                              </button>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-300">
-                            Renuncia a 1 PC máximo para tomar 1 hechizo de Nigromancia Nv.1 (sin penalizador por armadura metálica):
-                          </p>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {allNecroSpells.map((sp) => {
-                              const already = vampireNecroNames.includes(sp.name);
-                              return (
-                                <button
-                                  key={sp.name}
-                                  type="button"
-                                  disabled={already || !canSacrificeMore}
-                                  onClick={async () => {
-                                    const nextMax = Math.max(4, (hero.maxPC || 6) - 1);
-                                    const nextCur = Math.min(nextMax, curPC);
-                                    const nextList = [...vampireNecroNames, sp.name];
-                                    await pushHeroUpdate({
-                                      ...hero,
-                                      maxPC: nextMax,
-                                      currentPC: nextCur,
-                                      vampireNecroSpells: nextList,
-                                    });
-                                    showToast(`💀 −1 PC máx. (${nextMax}) → Hechizo "${sp.name}" añadido abajo.`);
-                                  }}
-                                  className={`py-1.5 px-2.5 rounded-lg text-[11px] font-bold border text-left cursor-pointer ${
-                                    already
-                                      ? 'bg-purple-900/70 border-purple-400 text-purple-100'
-                                      : 'bg-slate-900 hover:bg-purple-800/70 disabled:opacity-40 border-slate-700 text-slate-200'
-                                  }`}
-                                >
-                                  {already ? `✓ ${sp.name}` : `−1 PC máx. → ${sp.name}`}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
+                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                        Renuncia a <strong>1 Punto de Cuerpo máximo</strong> por cada hechizo de Nigromancia que desees preparar para este reto. Solo los hechizos que selecciones aquí aparecerán en tu lista para lanzar (y <strong>no sufren penalizador por armadura metálica</strong> en Vientos de la Magia).
+                      </p>
+                      <div className="space-y-2">
+                        {vampireAvailableNecroSpells.map((sp) => {
+                          const already = vampireNecroNames.includes(sp.name);
+                          return (
+                            <div
+                              key={sp.name}
+                              className={`p-2.5 rounded-xl border space-y-1.5 ${
+                                already
+                                  ? 'bg-purple-950/60 border-purple-400/80'
+                                  : 'bg-slate-950/85 border-slate-800'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-purple-200">
+                                  {sp.name}{' '}
+                                  <span className="text-[10px] text-amber-300 font-bold">(Nv.{sp.level})</span>
+                                </strong>
+                                {already ? (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const nextList = vampireNecroNames.filter((n) => n !== sp.name);
+                                      const nextMax = baseMaxPC + 1;
+                                      await pushHeroUpdate({
+                                        ...hero,
+                                        maxPC: nextMax,
+                                        currentPC: Math.min(nextMax, curPC + 1),
+                                        vampireNecroSpells: nextList,
+                                      });
+                                      showToast(`↩️ Quitado "${sp.name}" (+1 PC máx. restaurado).`);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-200 text-[10px] font-black cursor-pointer shrink-0"
+                                  >
+                                    ✓ Elegido (Quitar)
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={remainingSacrifices <= 0}
+                                    onClick={async () => {
+                                      const nextMax = Math.max(4, baseMaxPC - 1);
+                                      const nextCur = Math.min(nextMax, curPC);
+                                      const nextList = [...vampireNecroNames, sp.name];
+                                      await pushHeroUpdate({
+                                        ...hero,
+                                        maxPC: nextMax,
+                                        currentPC: nextCur,
+                                        vampireNecroSpells: nextList,
+                                      });
+                                      showToast(`💀 −1 PC máx. (${nextMax}) → "${sp.name}" preparado para el reto.`);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white text-[10px] font-black cursor-pointer shrink-0"
+                                  >
+                                    −1 PC máx. → Elegir
+                                  </button>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-300 leading-snug">{sp.text}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })()}
@@ -4222,12 +4238,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
 
           // PASO 1 (INDIVIDUAL POR CELULAR): PORTADA NARRATIVA DE ENTRADA A LA CIUDAD (CON REGLAS OFICIALES DE CLASE)
           if (cityPhase === 'gate') {
-            const isVampire = hero.fqHeroId === 'fq_vampiro';
             const isTombWarrior = hero.fqHeroId === 'fq_guerrero_tumba';
             const isChaosAgent = hero.fqHeroId === 'fq_guerrero_caos' || hero.fqHeroId === 'fq_hechicero_caos';
             const isSlayer = hero.fqHeroId === 'fq_matador';
-            const curPC = hero.currentPC ?? effectiveMaxPC;
-            const missingPC = Math.max(0, effectiveMaxPC - curPC);
             const rollCombatDie = () => {
               const r = Math.floor(Math.random() * 6) + 1;
               if (r <= 3) return { face: 'skull', label: '💀 Calavera' };
@@ -4262,7 +4275,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             return (
               <div className="space-y-4">
                 <div className="grimoire-panel rounded-3xl p-5 border-amber-500/60 bg-gradient-to-b from-amber-950/35 to-slate-950 space-y-4 text-center shadow-2xl">
-                  <div className="text-4xl">{isVampire ? '🩸' : isTombWarrior ? '⚰️' : isChaosAgent ? '💀' : '🏛️'}</div>
+                  <div className="text-4xl">{isTombWarrior ? '⚰️' : isChaosAgent ? '💀' : '🏛️'}</div>
                   <div>
                     <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">
                       El Bastión de los Héroes {cityModeMobile === 'survival' ? '· 🔥 Supervivencia' : ''}
@@ -4274,114 +4287,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   <p className="font-lore text-sm italic text-amber-50/95 leading-relaxed bg-black/35 p-4 rounded-2xl border border-amber-800/40 text-left">
                     “{displayArrival}”
                   </p>
-
-                  {/* 🩸 RITUAL INTERACTIVO DEL VAMPIRO: MALDICIÓN DE LA SED ETERNA */}
-                  {isVampire && (
-                    <div className="p-4 rounded-2xl bg-rose-950/50 border-2 border-rose-500/70 text-left space-y-3 text-xs">
-                      <div className="font-black uppercase tracking-wider text-rose-300">
-                        🩸 Maldición de la Sed Eterna — Caza en la Ciudad
-                      </div>
-                      <p className="text-rose-100 leading-relaxed">
-                        No puedes recuperar PC descansando en la posada. Antes de visitar cualquier localización puedes <strong>cazar humanos de uno en uno (1 DC)</strong>: cualquier resultado distinto a Escudo Negro te cura <strong>+1 PC</strong>, pero si sacas <strong>🖤 Escudo Negro</strong> la guardia te descubre y debes huir sin poder usar ningún servicio.
-                      </p>
-                      <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-black/45 border border-rose-800/50 font-bold">
-                        <span className="text-stone-300">Tus PC actuales:</span>
-                        <span className="text-rose-200">{curPC} / {effectiveMaxPC} PC</span>
-                      </div>
-
-                      {citySpecialCheck.logs.length > 0 && (
-                        <div className="p-2.5 rounded-xl bg-black/50 border border-stone-800 space-y-1 max-h-28 overflow-y-auto text-[11px]">
-                          {citySpecialCheck.logs.map((ln, idx) => (
-                            <div key={idx} className="text-stone-200">{ln}</div>
-                          ))}
-                        </div>
-                      )}
-
-                      {!isExpelled ? (
-                        <div className="space-y-2">
-                          <button
-                            type="button"
-                            disabled={curPC >= effectiveMaxPC}
-                            onClick={async () => {
-                              const die = rollCombatDie();
-                              if (die.face === 'black') {
-                                setCitySpecialCheck((prev) => ({
-                                  ...prev,
-                                  status: 'expelled',
-                                  logs: [...prev.logs, `🚨 Víctima #${prev.logs.length + 1}: ${die.label} — ¡DESCUBIERTO POR LA GUARDIA! Debes huir de la ciudad.`],
-                                }));
-                                showToast('🚨 ¡Escudo Negro! La guardia te descubrió y fuiste expulsado de la Ciudad.');
-                              } else {
-                                const nextPC = Math.min(effectiveMaxPC, curPC + 1);
-                                await pushHeroUpdate({ ...hero, currentPC: nextPC });
-                                setCitySpecialCheck((prev) => ({
-                                  ...prev,
-                                  logs: [...prev.logs, `🩸 Víctima #${prev.logs.length + 1}: ${die.label} — Recuperas +1 PC (${nextPC}/${effectiveMaxPC}).`],
-                                }));
-                                showToast(`🩸 Caza exitosa (${die.label}): +1 PC.`);
-                              }
-                            }}
-                            className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-black text-xs cursor-pointer shadow"
-                          >
-                            {curPC >= effectiveMaxPC ? '✓ Ya tienes todos tus PC al máximo' : '🩸 Cazar 1 Humano (Tirar 1 DC)'}
-                          </button>
-                          {!citySpecialCheck.huntedBeasts && missingPC > 0 && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const rolls = Array.from({ length: missingPC }, () => rollCombatDie());
-                                const skulls = rolls.filter((r) => r.face === 'skull').length;
-                                const nextPC = Math.min(effectiveMaxPC, curPC + skulls);
-                                await pushHeroUpdate({ ...hero, currentPC: nextPC });
-                                setCitySpecialCheck((prev) => ({
-                                  ...prev,
-                                  status: 'expelled',
-                                  huntedBeasts: true,
-                                  logs: [
-                                    ...prev.logs,
-                                    `🐺 Caza de bestias fuera (${missingPC} DC): ${rolls.map((r) => r.label).join(', ')} → +${skulls} PC (${nextPC}/${effectiveMaxPC}).`,
-                                  ],
-                                }));
-                                showToast(`🐺 Cazaste bestias fuera de la ciudad: +${skulls} PC.`);
-                              }}
-                              className="w-full py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-200 font-bold text-xs cursor-pointer"
-                            >
-                              🐺 No entrar — Cazar Bestias fuera ({missingPC} DC, +1 PC por Calavera)
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-2">
-                          <div className="p-2.5 rounded-xl bg-rose-900/60 border border-rose-400 text-rose-100 font-bold">
-                            🚨 Expulsado de la Ciudad esta visita (no puedes usar tiendas ni servicios).
-                          </div>
-                          {!citySpecialCheck.huntedBeasts && missingPC > 0 && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const rolls = Array.from({ length: missingPC }, () => rollCombatDie());
-                                const skulls = rolls.filter((r) => r.face === 'skull').length;
-                                const nextPC = Math.min(effectiveMaxPC, curPC + skulls);
-                                await pushHeroUpdate({ ...hero, currentPC: nextPC });
-                                setCitySpecialCheck((prev) => ({
-                                  ...prev,
-                                  huntedBeasts: true,
-                                  logs: [
-                                    ...prev.logs,
-                                    `🐺 Alimañas fuera (${missingPC} DC): ${rolls.map((r) => r.label).join(', ')} → +${skulls} PC (${nextPC}/${effectiveMaxPC}).`,
-                                  ],
-                                }));
-                                showToast(`🐺 Caza de alimañas fuera: +${skulls} PC.`);
-                              }}
-                              className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs cursor-pointer"
-                            >
-                              🐺 Cazar Bestias / Alimañas fuera ({missingPC} DC)
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
 
                   {/* 💀 CONTROL DE GUARDIA PARA AGENTE DEL CAOS Y GUERRERO DE LA TUMBA */}
                   {(isChaosAgent || isTombWarrior) && (
@@ -4570,6 +4475,61 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             );
           }
 
+          // Si fue expulsado durante esta visita (ej. Vampiro descubierto en Sed de Sangre), bloquear servicios hasta que se cierre y reabra la Ciudad
+          if (citySpecialCheck.status === 'expelled') {
+            const curPC = hero.currentPC ?? effectiveMaxPC;
+            const missingPC = Math.max(0, effectiveMaxPC - curPC);
+            const rollDie = () => {
+              const r = Math.floor(Math.random() * 6) + 1;
+              return r <= 3
+                ? { face: 'skull', label: '💀 Calavera' }
+                : r <= 5
+                  ? { face: 'white', label: '🛡️ Escudo Blanco' }
+                  : { face: 'black', label: '🖤 Escudo Negro' };
+            };
+            return (
+              <div className="grimoire-panel rounded-3xl p-5 border-2 border-rose-500/80 bg-rose-950/35 space-y-4 text-center">
+                <div className="text-4xl">🚨</div>
+                <h2 className="font-display text-xl font-black text-rose-200">
+                  ¡Descubierto por la Guardia!
+                </h2>
+                <p className="text-xs text-rose-100 leading-relaxed">
+                  Has tenido que huir de la Ciudad y no puedes usar ninguno de sus servicios durante esta visita. Cuando el DM cierre y vuelva a abrir la Ciudad podrás entrar de nuevo normalmente.
+                </p>
+                {citySpecialCheck.logs.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-black/50 border border-rose-800/50 text-left space-y-1 text-[11px] text-stone-200">
+                    {citySpecialCheck.logs.map((ln, idx) => (
+                      <div key={idx}>{ln}</div>
+                    ))}
+                  </div>
+                )}
+                {hero.fqHeroId === 'fq_vampiro' && !citySpecialCheck.huntedBeasts && missingPC > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const rolls = Array.from({ length: missingPC }, () => rollDie());
+                      const skulls = rolls.filter((r) => r.face === 'skull').length;
+                      const nextPC = Math.min(effectiveMaxPC, curPC + skulls);
+                      await pushHeroUpdate({ ...hero, currentPC: nextPC });
+                      setCitySpecialCheck((prev) => ({
+                        ...prev,
+                        huntedBeasts: true,
+                        logs: [
+                          ...prev.logs,
+                          `🐺 Alimañas fuera (${missingPC} DC): ${rolls.map((r) => r.label).join(', ')} → +${skulls} PC (${nextPC}/${effectiveMaxPC}).`,
+                        ],
+                      }));
+                      showToast(`🐺 Caza de bestias fuera de la ciudad: +${skulls} PC.`);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+                  >
+                    🐺 Cazar Bestias / Alimañas fuera ({missingPC} DC, +1 PC por Calavera)
+                  </button>
+                )}
+              </div>
+            );
+          }
+
           return (
             <div className="space-y-4">
               {/* Perfil Unificado de Reputación del Héroe */}
@@ -4702,40 +4662,98 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               {/* Posada y Descanso + Canje de Reputación */}
               <div className="grimoire-panel rounded-2xl p-4 space-y-2.5">
                 <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                  🍺 Posada, Templo y Reputación
+                  {hero.fqHeroId === 'fq_vampiro'
+                    ? '🩸 Sed de Sangre, Templo y Reputación'
+                    : '🍺 Posada, Templo y Reputación'}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <button
-                    onClick={async () => {
-                      if ((hero.gold || 0) < innCost) {
-                        showToast(`⚠️ Necesitas ${innCost} MO.`);
-                        return;
-                      }
-                      const isUndeadInn = hero.fqHeroId === 'fq_vampiro' || hero.fqHeroId === 'fq_guerrero_tumba';
-                      await pushHeroUpdate({
-                        ...hero,
-                        gold: (hero.gold || 0) - innCost,
-                        currentPC: isUndeadInn ? (hero.currentPC ?? effectiveMaxPC) : effectiveMaxPC,
-                        currentPM: effectiveMaxPM,
-                        usedSpells: [],
-                        spellRepeats: {},
-                        usesLeft: {},
-                        cooldowns: {},
-                        activeEffects: (hero.activeEffects || []).filter((e) => e.type !== 'debuff'),
-                      });
-                      setUsesLeft({});
-                      setSpellRepeats({});
-                      setCooldowns({});
-                      showToast(
-                        isUndeadInn
-                          ? `🩸 Descanso de No-Muerto (${innCost} MO): PM y hechizos restaurados (PC solo se curan cazando sangre / cementerio).`
-                          : `🍺 Descansaste en la Posada (${innCost} MO): PC, PM y hechizos al máximo.`
-                      );
-                    }}
-                    className="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black cursor-pointer"
-                  >
-                    🛏️ Descansar ({innCost === 0 ? 'GRATIS' : `${innCost} MO`})
-                  </button>
+                  {hero.fqHeroId === 'fq_vampiro' ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const curPC = hero.currentPC ?? effectiveMaxPC;
+                        if (curPC >= effectiveMaxPC) {
+                          await pushHeroUpdate({
+                            ...hero,
+                            currentPM: effectiveMaxPM,
+                            usedSpells: [],
+                            spellRepeats: {},
+                            usesLeft: {},
+                            cooldowns: {},
+                          });
+                          setUsesLeft({});
+                          setSpellRepeats({});
+                          setCooldowns({});
+                          showToast('🩸 Ya tienes tus PC al máximo (PM y hechizos restaurados).');
+                          return;
+                        }
+                        const r = Math.floor(Math.random() * 6) + 1;
+                        if (r === 6) {
+                          setCitySpecialCheck((prev) => ({
+                            ...prev,
+                            status: 'expelled',
+                            logs: [...prev.logs, '🚨 Sed de Sangre: 🖤 Escudo Negro — ¡La guardia te descubrió cazando y debes huir de la ciudad!'],
+                          }));
+                          showToast('🚨 ¡Escudo Negro! La guardia te descubrió y fuiste expulsado de la Ciudad.');
+                        } else {
+                          const faceLabel = r <= 3 ? '💀 Calavera' : '🛡️ Escudo Blanco';
+                          const nextPC = Math.min(effectiveMaxPC, curPC + 1);
+                          await pushHeroUpdate({
+                            ...hero,
+                            currentPC: nextPC,
+                            currentPM: effectiveMaxPM,
+                            usedSpells: [],
+                            spellRepeats: {},
+                            usesLeft: {},
+                            cooldowns: {},
+                          });
+                          setUsesLeft({});
+                          setSpellRepeats({});
+                          setCooldowns({});
+                          setCitySpecialCheck((prev) => ({
+                            ...prev,
+                            logs: [...prev.logs, `🩸 Sed de Sangre (${faceLabel}): +1 PC (${nextPC}/${effectiveMaxPC}).`],
+                          }));
+                          showToast(`🩸 Sed de Sangre (${faceLabel}): recuperas +1 PC (${nextPC}/${effectiveMaxPC}).`);
+                        }
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-black cursor-pointer shadow"
+                    >
+                      🩸 Sed de Sangre (1 DC → +1 PC)
+                    </button>
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        if ((hero.gold || 0) < innCost) {
+                          showToast(`⚠️ Necesitas ${innCost} MO.`);
+                          return;
+                        }
+                        const isUndeadInn = hero.fqHeroId === 'fq_guerrero_tumba';
+                        await pushHeroUpdate({
+                          ...hero,
+                          gold: (hero.gold || 0) - innCost,
+                          currentPC: isUndeadInn ? (hero.currentPC ?? effectiveMaxPC) : effectiveMaxPC,
+                          currentPM: effectiveMaxPM,
+                          usedSpells: [],
+                          spellRepeats: {},
+                          usesLeft: {},
+                          cooldowns: {},
+                          activeEffects: (hero.activeEffects || []).filter((e) => e.type !== 'debuff'),
+                        });
+                        setUsesLeft({});
+                        setSpellRepeats({});
+                        setCooldowns({});
+                        showToast(
+                          isUndeadInn
+                            ? `⚰️ Descanso (${innCost} MO): PM y hechizos restaurados (PC se curan en Cementerio).`
+                            : `🍺 Descansaste en la Posada (${innCost} MO): PC, PM y hechizos al máximo.`
+                        );
+                      }}
+                      className="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black cursor-pointer"
+                    >
+                      🛏️ Descansar ({innCost === 0 ? 'GRATIS' : `${innCost} MO`})
+                    </button>
+                  )}
                   <button
                     disabled={(hero.reputation || 0) < 1}
                     onClick={async () => {
