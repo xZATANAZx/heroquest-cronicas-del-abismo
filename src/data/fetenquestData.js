@@ -320,10 +320,10 @@ export const FQ_HEROES = [
     magicSaber: null,
     startingSpells: [],
     abilities: [
-      { name: 'No Muerto', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Inmune a veneno, enfermedad, sangrado y ahogamiento. Sin penalización de movimiento por armaduras. Se cura en cementerios o con Drenar Vida.' },
-      { name: 'Causar Miedo', usage: '1 uso (Recargable al recomponerte)', usageType: 'per_quest_recharge', text: '1 uso hasta recomponerte: lanza el efecto Miedo sin tirar en Vientos de la Magia.' },
-      { name: 'Imperecedero', usage: 'Pasiva (Cada vez que caigas a 0 PC)', usageType: 'passive', text: 'Al llegar a 0 PC te desmoronas; al inicio de tu siguiente turno tiras 2D6 en la tabla de recomposición para alzarte de nuevo.' },
-      { name: 'Odiado', usage: 'Al entrar en La Ciudad', usageType: 'setup', text: 'Al entrar en ciudad tira 1 DC para no ser descubierto por la guardia.' },
+      { name: 'No Muerto', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Inmune a veneno, enfermedad, sangrado y ahogamiento. No te afectan pociones ni hechizos curativos normales (solo Nigromancia / Drenar Vida). No sufres penalizaciones de movimiento por armaduras.' },
+      { name: 'Causar Miedo', usage: '1 uso (Se recarga al recomponerte)', usageType: 'per_quest_recharge', text: 'Lanzas el efecto Miedo sin necesidad de tirar en la tabla Vientos de la Magia. Se recarga cada vez que te recompongas con tu habilidad Imperecedero.' },
+      { name: 'Imperecedero', usage: 'Pasiva (Cada vez que caigas a 0 PC)', usageType: 'passive', text: 'Cuando tus PC lleguen a 0 o menos, tu cuerpo se desmorona y retiras la miniatura. Al comienzo de tu siguiente turno tiras 2D6 en la tabla de recomposición para alzarte con todos tus PC (2 = controlado por MB; 11–12 = sin coste; los efectos desaparecen al acabar el reto).' },
+      { name: 'Odiado', usage: 'Al entrar en La Ciudad', usageType: 'setup', text: 'Al entrar en la Ciudad debes lanzar 1 DC para ver si la guardia te identifica como no-muerto (Escudo Negro = descubierto y expulsado sin usar servicios). Sin embargo, puedes recuperar TODOS tus PC y PM gratis visitando cualquier cementerio, dentro o fuera de la ciudad.' },
     ],
   },
   {
@@ -343,9 +343,9 @@ export const FQ_HEROES = [
       { level: 2, name: 'Marca del Caos (Elige 1)', note: 'Khorne (Furia) · Nurgle (Nube de Moscas) · Slaanesh (Seducción: 1 uso/reto recargable con 2 Esc. Blancos) · Tzeentch (+2 Hechizos Caos).' },
     ],
     abilities: [
-      { name: 'Marca de un Dios del Caos', usage: 'Pasiva / Inicio de reto', usageType: 'setup', text: 'Juras lealtad a Khorne, Nurgle, Slaanesh o Tzeentch recibiendo su habilidad y bendiciones al iniciar cada reto.' },
-      { name: 'Artefactos del Caos', usage: 'Entre misiones (1300 MO)', usageType: 'setup', text: 'Entre misiones puede ofrendar 1300 MO para recibir un Artefacto del Caos (1D6).' },
-      { name: 'Agente del Caos', usage: 'Al entrar en La Ciudad', usageType: 'setup', text: 'Al entrar en la ciudad tira 1 DC para ver si la guardia te identifica.' },
+      { name: 'Marca de un Dios del Caos', usage: 'Pasiva / Inicio de reto', usageType: 'setup', text: 'Juras lealtad a 1 Dios del Caos: Khorne (Furia Asesina, recarga con 2 Esc. Negros) · Nurgle (Nube de Moscas: repite 1 Esc. Negro al defender) · Slaanesh (Seducción: obliga a mover/atacar a 1 monstruo con mente; recarga con 2 Esc. Blancos) · Tzeentch (+1 PM y 2 Hechizos del Caos al azar).' },
+      { name: 'Artefactos del Caos', usage: 'Entre misiones (1300 MO)', usageType: 'setup', text: 'Entre misiones puedes orar a tus Dioses Oscuros y ofrendar 1300 MO tirando 1D6 para recibir un Artefacto del Caos (no se venden ni intercambian).' },
+      { name: 'Agente del Caos', usage: 'Al entrar en La Ciudad', usageType: 'setup', text: 'Antes de entrar en la Ciudad lanza 1 DC para ver si la guardia te identifica como Agente del Caos (si sacas Escudo Negro eres expulsado y no puedes usar sus servicios).' },
     ],
   },
   {
@@ -365,9 +365,10 @@ export const FQ_HEROES = [
       { level: 2, name: '4 Hechizos del Caos al Azar (4D20)', note: 'Lanza 4D20 al iniciar cada reto en la tabla Hechizos del Caos (cada hechizo: hasta 2 usos/reto).' },
     ],
     abilities: [
-      { name: 'Conocimiento Arcano', usage: 'Inicio de reto (4 hechizos al azar)', usageType: 'setup', text: 'Al empezar cada reto lanza 4D20 para determinar tus Hechizos del Caos disponibles.' },
-      { name: 'Maestro de la Disformidad', usage: 'Pasiva (Cada lanzamiento)', usageType: 'passive', text: '+1 a Vientos de la Magia, pero pifias con 2 o 3 y cualquier doble activa Vientos del Caos.' },
-      { name: 'Conjurar el Caos', usage: 'Ilimitado (cuesta PC/PM opcional)', usageType: 'resource', text: 'Puedes provocar voluntariamente una tirada en Vientos del Caos (sacrificando PC/PM para sumar hasta +4).' },
+      { name: 'Agente del Caos', usage: 'Al entrar en La Ciudad', usageType: 'setup', text: 'Antes de entrar en la Ciudad lanza 1 DC para ver si la guardia te identifica como Agente del Caos (si sacas Escudo Negro eres expulsado sin poder usar sus servicios).' },
+      { name: 'Conocimiento Arcano', usage: 'Inicio de reto (4D20)', usageType: 'setup', text: 'Al comenzar cada reto lanza 4D20 en la tabla Hechizos del Caos al Azar para conocer tus 4 hechizos. Puedes cambiar un hechizo de nivel 3 por cualquier otro de nivel 2 o por 1 hechizo elemental a elegir.' },
+      { name: 'Maestro de la Disformidad', usage: 'Pasiva (Cada lanzamiento)', usageType: 'passive', text: 'Cada vez que tires en Vientos de la Magia sumas +1 a tu tirada, pero pifias con resultados de 2 o 3. Además, si obtienes un resultado doble sin pifiar, tras resolver el hechizo debes tirar en Vientos del Caos.' },
+      { name: 'Conjurar el Caos', usage: 'Ilimitado (cuesta PC/PM opcional)', usageType: 'resource', text: 'Puedes provocar voluntariamente una tirada en Vientos del Caos. Antes de tirar puedes sacrificar hasta 1 PM (+2) y/o PC (+1 por cada PC) hasta un máximo de +4.' },
     ],
   },
   {
@@ -407,10 +408,10 @@ export const FQ_HEROES = [
     magicSaber: null,
     startingSpells: [],
     abilities: [
-      { name: 'Sigilo', usage: '1 vez/turno', usageType: 'per_turn', text: '1 vez/turno durante tu movimiento ignoras la primera casilla de área de influencia y ganas +1 DC al atacar por sorpresa.' },
-      { name: 'Robar', usage: '1 vez por cada humanoide', usageType: 'resource', text: '1 vez por humanoide: tira 1 DC; si no sale Escudo Negro robas oro en la tabla 2D6 (hasta 100 MO).' },
-      { name: 'Saqueo', usage: 'Ilimitado (cuesta 1 PM por uso)', usageType: 'resource', text: 'Gasta 1 PM para cambiar una carta de tesoro recién robada por otra al azar del mazo.' },
-      { name: 'Mercado Negro', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Gana +10 MO adicionales por cada poción obtenida durante el reto.' },
+      { name: 'Sigilo', usage: '1 vez/turno', usageType: 'per_turn', text: 'Una vez por turno durante tu movimiento puedes ignorar la primera casilla de área de influencia enemiga y ganar +1 DC adicional al atacar por sorpresa.' },
+      { name: 'Robar', usage: '1 vez por cada humanoide', usageType: 'resource', text: 'Una vez por cada miniatura humanoide (no no-muerto): tira 1 DC; si sale Escudo Negro fallas y se encara hacia ti. Con otro resultado tira 2D6: 2–3 Nada · 4–5 3 MO · 6–7 5 MO · 8 10 MO · 9 25 MO · 10 50 MO · 11+ 100 MO.' },
+      { name: 'Saqueo', usage: 'Ilimitado (cuesta 1 PM por uso)', usageType: 'resource', text: 'Gasta 1 PM para cambiar una carta de tesoro recién robada por otra al azar del mazo (puedes repetirlo varias veces en el mismo turno si tienes PM). Devuelve las cambiadas al mazo.' },
+      { name: 'Mercado Negro', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Por cada poción conseguida durante el reto, anota +10 MO adicionales.' },
     ],
   },
   {
@@ -428,10 +429,10 @@ export const FQ_HEROES = [
     magicSaber: null,
     startingSpells: [],
     abilities: [
-      { name: 'Doble Empuñadura', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Puedes equipar dos armas a una mano simultáneamente.' },
-      { name: 'Furia de Combate', usage: 'Ilimitado (En cada ataque)', usageType: 'unlimited', text: 'Lanza 1D6 (Dado de Furia) junto a tu ataque: 5–6 = +1 Calavera; 7+ = +2 Calaveras (+1 al dado vs enemigos con nombre propio).' },
-      { name: 'Ignorar el Dolor', usage: 'Pasiva (Cada vez que caigas a 0 PC)', usageType: 'passive', text: 'Si caes a 0 PC tiras Cicatrices de Batalla al instante; si sobrevives vuelves con 1 PC y ganas +1 Def por cada cicatriz.' },
-      { name: 'Juramento de Matador', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Inmune a Miedo e ignoras ventaja por espalda. No puedes usar pociones curativas con enemigos en sala.' },
+      { name: 'Doble Empuñadura', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'Puedes equipar dos armas a una mano simultáneamente, obteniendo +1 dado extra en tus tiradas de defensa.' },
+      { name: 'Furia de Combate', usage: 'Ilimitado (En cada ataque)', usageType: 'unlimited', text: 'Lanza 1D6 (Dado de Furia) junto a tus dados de ataque: 5–6 = +1 Calavera adicional; 7+ = +2 Calaveras adicionales. Si atacas a un monstruo con nombre propio sumas +1 a tu Dado de Furia.' },
+      { name: 'Ignorar el Dolor', usage: 'Pasiva (Al caer a 0 PC)', usageType: 'passive', text: 'Ganas +1 dado de defensa extra por cada cicatriz. Cada vez que mueras tiras Cicatrices de Batalla al instante (los PC negativos restan); si sobrevives ignoras la muerte y vuelves con 1 PC.' },
+      { name: 'Juramento de Matador', usage: 'Pasiva / En La Ciudad', usageType: 'passive', text: 'No puedes evadir el combate ni tomar pociones o pergaminos curativos si hay monstruos en tu misma sala. Inmune a Miedo e ignoras la ventaja por la espalda. Al entrar en la Ciudad debes pagar 20 MO adicionales en alcohol, tatuajes y excesos (si no puedes, no entras).' },
     ],
   },
   {
@@ -469,10 +470,11 @@ export const FQ_HEROES = [
     magicSaber: null,
     startingSpells: [],
     abilities: [
-      { name: 'Arrollar', usage: 'Ilimitado (Durante tu movimiento)', usageType: 'unlimited', text: 'Puedes atravesar miniaturas enemigas más pequeñas durante tu movimiento infligiendo 1 PC no defendible.' },
-      { name: 'Brutalidad', usage: 'Ilimitado (En cada ataque)', usageType: 'unlimited', text: 'Tira 1D6 (Dado de Brutalidad) con cada ataque: 1 = Olvido (pierdes turno); 6 = Arrasar (daño masivo extra).' },
-      { name: 'Cabeza Hueca', usage: 'Pasiva (Al sacar dobles en movimiento)', usageType: 'passive', text: 'En vez de Shock, si sacas dobles en movimiento debes resolver Brutalidad.' },
-      { name: 'Tamaño Grande', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'No puede ser empujado por miniaturas normales ni pequeñas; ventaja en defensa contra pequeñas.' },
+      { name: 'Arrollar', usage: 'Ilimitado (Durante tu movimiento)', usageType: 'unlimited', text: 'Puedes atravesar miniaturas enemigas más pequeñas durante tu movimiento sin detenerte; sufren 1 PC no defendible.' },
+      { name: 'Brutalidad', usage: 'Ilimitado (En cada ataque)', usageType: 'unlimited', text: 'Lanza 1D6 (Dado de Brutalidad) junto con tus dados de ataque (no puede repetirse): 1 = Olvido (pierdes tu turno tratando de recordar qué ibas a hacer); 6 = Arrasar (impacto devastador extra).' },
+      { name: 'Cabeza Hueca', usage: 'Pasiva (En vez de Shock)', usageType: 'passive', text: 'En vez de entrar en estado de shock, cada vez que saques resultados dobles en tus dados de movimiento debes resolver tu tabla de Brutalidad.' },
+      { name: 'Equipo a Medida', usage: 'Pasiva / En La Ciudad', usageType: 'passive', text: 'Cualquier arma o armadura nueva que compres en la ciudad o encuentres debe adaptarse a tu tamaño pagando un coste de adaptación antes de poder usarla.' },
+      { name: 'Tamaño Grande', usage: 'Pasiva (Siempre activa)', usageType: 'passive', text: 'No puedes ser empujado por miniaturas normales ni pequeñas; gozas de ventaja en defensa contra miniaturas pequeñas.' },
     ],
   },
   {
@@ -552,9 +554,30 @@ export const FQ_HEROES = [
       { level: 1, name: 'Afín a la Nigromancia (Opcional)', note: 'Antes de cada reto puede renunciar a PC/habilidad para tomar hechizos de Nigromancia sin penalización por armadura metálica.' },
     ],
     abilities: [
-      { name: 'Maldición de la Sed Eterna', usage: 'Pasiva / Antes de La Ciudad', usageType: 'passive', text: 'Cuenta como No Muerto. No le curan pociones normales; debe cazar sangre antes de visitar la ciudad (1 DC por víctima).' },
-      { name: 'La Sangre es Poder', usage: 'Ilimitado (Al matar criatura viva)', usageType: 'unlimited', text: 'Cada vez que des el golpe de gracia a una criatura viva recuperas 1 PC (hasta +2 PC sobre tu máximo).' },
-      { name: 'Furia Vampírica', usage: 'Ilimitado (cuesta 1–2 PC por ataque)', usageType: 'resource', text: 'Antes de atacar puedes sacrificar hasta 2 PC propios para añadir hasta +2 DC a tu tirada de ataque.' },
+      {
+        name: 'Maldición de la Sed Eterna',
+        usage: 'Pasiva · No-Muerto · Al entrar en Ciudad',
+        usageType: 'passive',
+        text: 'Cualquier pócima o hechizo que recupere PC no te afecta (salvo hechizos de Nigromancia) y eres considerado No-Muerto. Al entrar en la Ciudad no puedes descansar en la posada: debes cazar humanos antes de visitar cualquier localización. Lanza 1 DC por cada víctima de uno en uno: cualquier resultado distinto a Escudo Negro = +1 PC; si sale Escudo Negro te descubre la guardia, debes huir y no puedes usar ningún servicio. Fuera de la ciudad (o si huyes), puedes cazar bestias/alimañas lanzando 1 DC por cada PC que te falte (+1 PC por cada Calavera).',
+      },
+      {
+        name: 'Afín a la Nigromancia',
+        usage: 'Inicio de reto (Opcional)',
+        usageType: 'setup',
+        text: 'Antes de empezar cada reto, puedes renunciar a 1 o más PC máximos (sin bajar nunca de 4 PC máx.) para obtener 1 hechizo de Nigromancia de Nivel 1 a tu elección por cada PC sacrificado. Siempre que lances hechizos de Nigromancia NO sufres penalizadores por armadura metálica en Vientos de la Magia.',
+      },
+      {
+        name: 'La Sangre es Poder',
+        usage: 'Ilimitado (Combate)',
+        usageType: 'unlimited',
+        text: 'Durante un reto, cada vez que des el golpe de gracia a una criatura que NO sea no-muerta, puedes alimentarte recuperando 1 PC (puedes superar tu PC máximo hasta en +2 PC). Además, antes de lanzar tus dados de ataque puedes sacrificar hasta 2 PC propios para añadir hasta +2 DC adicionales a la tirada.',
+      },
+      {
+        name: 'Frenesí',
+        usage: '1 vez por reto (Al llegar a 0 PC)',
+        usageType: 'per_quest',
+        text: 'Una vez por reto, cuando pierdas tu último PC, en vez de morir te quedas con 1 PC y entras en Frenesí: tus ataques cuerpo a cuerpo impactan con Calaveras y Escudos Negros, ganas +1 DC adicional y recuperas +1 PC por cada daño no bloqueado. Solo puedes mover y/o atacar. Termina cuando no queden miniaturas en tu LdV o superes la mitad de tus PC máximos (si solo quedan héroes en LdV, debes atacar al más cercano).',
+      },
     ],
   },
 ];
