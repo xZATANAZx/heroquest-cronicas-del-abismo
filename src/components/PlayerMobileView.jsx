@@ -634,11 +634,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [lastActionUndo, setLastActionUndo] = useState(null); // Snapshot para revertir activaciones accidentales con sus penalizaciones
   // Estados interactivos de entrada a Ciudad (Vampiro: Sed de Sangre en Posada; Caos/No-Muerto: Guardia; Matador: 20 MO)
   const [citySpecialCheck, setCitySpecialCheck] = useState({ status: 'pending', logs: [], huntedBeasts: false });
-
-  // Reiniciar el estado de guardia/expulsión SIEMPRE que la Ciudad se cierre o se vuelva a abrir (nueva visita)
-  useEffect(() => {
-    setCitySpecialCheck({ status: 'pending', logs: [], huntedBeasts: false });
-  }, [cityOpen, cityVisitId]);
   const [tradeTargetId, setTradeTargetId] = useState('');
   const [craftRollInput, setCraftRollInput] = useState('');
   const [craftOutcome, setCraftOutcome] = useState(null);
@@ -648,6 +643,11 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [cityModeMobile, setCityModeMobile] = useState('relaxed');
   const [cityVisitId, setCityVisitId] = useState(0);
   const [cityPhase, setCityPhase] = useState('gate'); // 'gate' | 'event' | 'districts'
+
+  // Reiniciar el estado de guardia/expulsión SIEMPRE que la Ciudad se cierre o se vuelva a abrir (nueva visita)
+  useEffect(() => {
+    setCitySpecialCheck({ status: 'pending', logs: [], huntedBeasts: false });
+  }, [cityOpen, cityVisitId]);
   const [arrivalStory, setArrivalStory] = useState('');
   const [personalCityEvent, setPersonalCityEvent] = useState(null);
   const [personalEventOutcome, setPersonalEventOutcome] = useState('');
