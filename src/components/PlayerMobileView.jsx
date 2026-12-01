@@ -23,6 +23,11 @@ import {
   getItemRequiredLevel,
 } from '../data/levelGating';
 import {
+  getHeroProgressionAbilities,
+  getSpellRequiredLevel,
+  getNextLevelUnlockPreview,
+} from '../data/heroProgressionV9';
+import {
   ATTRIBUTES,
   CLASSES,
   RACES,
@@ -3305,10 +3310,12 @@ export default function PlayerMobileView({ initialPlayerParam }) {
           const fqHero = hero.fqHeroId ? FQ_HEROES.find((h) => h.id === hero.fqHeroId) : null;
           if (fqHero) {
             const fqMeta = FQ_HERO_SHOWCASE_META[fqHero.id] || { summary: '', schoolIds: [] };
-            const unlockedMaxSpellLevel = (hero.level || 1) >= 5 ? 3 : (hero.level || 1) >= 3 ? 2 : 1;
+            const heroEffLevel = getHeroEffectiveLevel(hero);
+            const progAbilities = getHeroProgressionAbilities(hero);
+            const nextLevelInfo = getNextLevelUnlockPreview(hero);
             const fqSchools = (fqMeta.schoolIds || [])
               .map((sid) => FQ_SPELL_SCHOOLS.find((s) => s.id === sid))
-              .filter((sc) => sc && sc.level <= unlockedMaxSpellLevel);
+              .filter(Boolean);
             // Si es Vampiro y eligió hechizos con "Afín a la Nigromancia", mostrar SOLO los que él seleccionó
             const vampireNecroNames = Array.isArray(hero.vampireNecroSpells) ? hero.vampireNecroSpells : [];
             const necroSchoolLv1 = FQ_SPELL_SCHOOLS.find((s) => s.id === 'nigromancia1');
@@ -3394,10 +3401,42 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   </div>
                 )}
 
+                {/* 🏆 Tarjeta de Progresión: Próximo Nivel */}
+                {nextLevelInfo && (
+                  <div className="grimoire-panel rounded-2xl p-3.5 border-amber-600/50 bg-gradient-to-r from-amber-950/35 to-stone-950 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-amber-300 uppercase tracking-wider">
+                        🏆 Nivel Actual: Nv. {nextLevelInfo.currentLevel}
+                      </span>
+                      {!nextLevelInfo.isMax && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-200 border border-amber-600/50">
+                          Faltan {nextLevelInfo.xpNeeded} XP → Nv. {nextLevelInfo.nextLevel}
+                        </span>
+                      )}
+                    </div>
+                    {nextLevelInfo.isMax ? (
+                      <p className="text-[11px] text-emerald-300 font-bold">{nextLevelInfo.text}</p>
+                    ) : (
+                      <div className="text-[11px] text-stone-200 space-y-0.5">
+                        {nextLevelInfo.nextAbility && (
+                          <div>
+                            ⚡ <strong className="text-emerald-300">Nueva Habilidad Nv.{nextLevelInfo.nextLevel}:</strong>{' '}
+                            {nextLevelInfo.nextAbility.icon} {nextLevelInfo.nextAbility.name}
+                          </div>
+                        )}
+                        <div className="text-stone-300">
+                          🔓 <strong className="text-amber-200">Desbloqueas en Nv.{nextLevelInfo.nextLevel}:</strong>{' '}
+                          {nextLevelInfo.tierHint}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="grimoire-panel rounded-2xl p-4 border-emerald-600/50 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
-                      ⚡ Habilidades de {fqHero.name.split('/')[0].trim()}
+                      ⚡ Habilidades de {fqHero.name.split('/')[0].trim()} (Nv.1 · Nv.2 · Nv.4 · Nv.6)
                     </h3>
                     <button
                       type="button"
@@ -3415,73 +3454,92 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   </div>
 
                   <div className="space-y-2">
-                    {(fqHero.abilities || []).map((ab, idx) => {
-                      const abKey = `fqab_${fqHero.id}_${idx}`;
-                      const isPerQuest = ab.usageType === 'per_quest' || ab.usageType === 'per_quest_recharge';
-                      const isPassive = ab.usageType === 'passive' || ab.usageType === 'setup';
-                      const rem = usesLeft[abKey] !== undefined ? usesLeft[abKey] : isPerQuest ? 1 : null;
-                      const spent = isPerQuest && rem <= 0;
+                    {progAbilities.map((ab) => {
+                      const abKey = `v9ab_${ab.id}`;
+                      const isPassive = ab.kind === 'Pasiva' || ab.usesPerMission === null;
+                      const maxUses = ab.usesPerMission || 1;
+                      const rem = usesLeft[abKey] !== undefined ? usesLeft[abKey] : maxUses;
+                      const spent = !isPassive && rem <= 0;
 
                       return (
-                        <div key={abKey} className={`p-3 rounded-xl border space-y-1.5 text-xs ${spent ? 'bg-slate-950/60 border-slate-800 opacity-65' : 'bg-slate-950/90 border-emerald-800/50'}`}>
+                        <div
+                          key={ab.id}
+                          className={`p-3 rounded-xl border space-y-1.5 text-xs transition ${
+                            !ab.unlocked
+                              ? 'bg-stone-950/50 border-stone-800/80 opacity-65'
+                              : spent
+                              ? 'bg-slate-950/60 border-slate-800 opacity-65'
+                              : ab.kind === 'Definitiva'
+                              ? 'bg-gradient-to-br from-amber-950/40 to-stone-950 border-amber-500/60'
+                              : 'bg-slate-950/90 border-emerald-800/50'
+                          }`}
+                        >
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <strong className="text-emerald-200">{ab.name}</strong>
-                            {ab.usage && (
-                              <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-amber-500/40 text-amber-200 text-[10px] font-bold">
-                                {ab.usage}
+                            <div className="flex items-center gap-1.5">
+                              <span>{ab.icon}</span>
+                              <strong className={ab.unlocked ? 'text-emerald-200' : 'text-stone-400'}>
+                                {ab.name}
+                              </strong>
+                            </div>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                                  ab.unlocked
+                                    ? 'bg-emerald-950/80 border-emerald-600/50 text-emerald-200'
+                                    : 'bg-red-950/80 border-red-600/60 text-red-200'
+                                }`}
+                              >
+                                {ab.unlocked ? `Nv.${ab.minLevel}` : `🔒 Nv.${ab.minLevel}`}
                               </span>
-                            )}
+                              <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-amber-500/40 text-amber-200 text-[10px] font-bold">
+                                {isPassive ? 'Pasiva' : `${ab.kind} · ${rem}/${maxUses}`}
+                              </span>
+                            </div>
                           </div>
-                          <p className="text-[11px] text-slate-200 leading-snug">{ab.text}</p>
-                          {!isPassive && (
+
+                          <p className="text-[11px] font-semibold text-amber-100/90 leading-snug">{ab.summary}</p>
+                          <p className="text-[11px] text-slate-300 leading-snug">{ab.effect}</p>
+
+                          {!ab.unlocked ? (
+                            <div className="text-[10px] font-bold text-red-300 pt-1">
+                              🔒 Se desbloquea automáticamente al alcanzar Nivel {ab.minLevel} (eres Nv. {heroEffLevel}).
+                            </div>
+                          ) : !isPassive && (
                             <div className="flex items-center gap-2 pt-1">
                               <button
                                 type="button"
                                 disabled={spent}
                                 onClick={async () => {
                                   saveUndoSnapshot(`Habilidad: ${ab.name}`);
-                                  const nextUses = isPerQuest ? { ...usesLeft, [abKey]: Math.max(0, rem - 1) } : usesLeft;
-                                  if (isPerQuest) setUsesLeft(nextUses);
-                                  await pushHeroUpdate({ ...hero, usesLeft: nextUses });
-
-                                  // Si es "Conjurar el Caos" del Hechicero del Caos, tirar automáticamente 2D6 en Vientos del Caos y explicar claro
-                                  if (ab.name.toLowerCase().includes('conjurar el caos')) {
-                                    const dA = Math.floor(Math.random() * 6) + 1;
-                                    const dB = Math.floor(Math.random() * 6) + 1;
-                                    const tot = dA + dB;
-                                    const chaosRow =
-                                      FQ_WINDS_OF_CHAOS.find((c) => c.roll === String(tot)) || FQ_WINDS_OF_CHAOS[6];
-                                    await notifyDMAction({
-                                      abilityName: `Conjurar el Caos (2D6: ${dA}+${dB} = ${tot})`,
-                                      attackDice: 0,
-                                      description: chaosRow.text,
-                                    });
-                                    setMobileInboxQueue((q) => [
-                                      ...q,
-                                      {
-                                        uid: `chaos-ab-${Date.now()}`,
-                                        kind: 'event',
-                                        icon: '🌀',
-                                        title: `Conjurar el Caos (2D6 = ${tot})`,
-                                        badge: `Dados: ${dA} + ${dB} (Puedes sumar hasta +4 sacrificando PM/PC antes de resolver)`,
-                                        narrative: chaosRow.text,
-                                      },
-                                    ]);
-                                    return;
+                                  const nextUses = { ...usesLeft, [abKey]: Math.max(0, rem - 1) };
+                                  setUsesLeft(nextUses);
+                                  const patch = { ...hero, usesLeft: nextUses };
+                                  if (ab.healPC) {
+                                    patch.currentPC = Math.min(hero.maxPC, (hero.currentPC ?? hero.maxPC) + ab.healPC);
                                   }
+                                  if (ab.healPM) {
+                                    patch.currentPM = Math.min(hero.maxPM, (hero.currentPM ?? hero.maxPM) + ab.healPM);
+                                  }
+                                  await pushHeroUpdate(patch);
 
                                   await notifyDMAction({
-                                    abilityName: `${ab.name} (${fqHero.name.split('/')[0].trim()})`,
+                                    abilityName: `${ab.icon} ${ab.name} (${fqHero.name.split('/')[0].trim()})`,
                                     attackDice: 0,
-                                    description: ab.text,
+                                    description: ab.effect,
                                   });
-                                  showToast(`⚡ Activaste ${ab.name}`);
+                                  showToast(
+                                    `⚡ Activaste ${ab.name}${ab.healPC ? ` (+${ab.healPC} PC)` : ''}${ab.healPM ? ` (+${ab.healPM} PM)` : ''}`
+                                  );
                                 }}
-                                className="flex-1 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
+                                className={`flex-1 py-1.5 rounded-lg disabled:opacity-40 text-white font-black text-[11px] cursor-pointer ${
+                                  ab.kind === 'Definitiva'
+                                    ? 'bg-gradient-to-r from-amber-600 to-red-600 hover:from-amber-500 hover:to-red-500'
+                                    : 'bg-emerald-700 hover:bg-emerald-600'
+                                }`}
                               >
-                                {spent ? '✓ Usada este reto' : '⚡ Activar y Avisar al DM'}
+                                {spent ? '✓ Agotada esta misión' : `⚡ Activar (${rem}/${maxUses}) y Avisar al DM`}
                               </button>
-                              {spent && (
+                              {rem < maxUses && (
                                 <button
                                   type="button"
                                   onClick={async () => {
@@ -3489,15 +3547,15 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                       await undoLastAction();
                                       return;
                                     }
-                                    const nextUses = { ...usesLeft, [abKey]: 1 };
+                                    const nextUses = { ...usesLeft, [abKey]: Math.min(maxUses, rem + 1) };
                                     setUsesLeft(nextUses);
                                     await pushHeroUpdate({ ...hero, usesLeft: nextUses });
-                                    showToast(`↩️ ${ab.name} restaurada.`);
+                                    showToast(`↩️ ${ab.name} restaurada (${Math.min(maxUses, rem + 1)}/${maxUses}).`);
                                   }}
                                   className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-black text-[10px] cursor-pointer shrink-0"
-                                  title="Deshacer uso accidental o recargar"
+                                  title="Deshacer uso accidental"
                                 >
-                                  {ab.usageType === 'per_quest_recharge' ? '♻️ Recargar' : '↩️ Deshacer'}
+                                  ↩️ Deshacer
                                 </button>
                               )}
                             </div>
@@ -3635,12 +3693,14 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       <div className="space-y-2">
                         {rolledChaos.map((sp) => {
                           const used = usedSpells.includes(sp.id);
+                          const reqLvl = getSpellRequiredLevel({ roll: sp.rolledD20 });
+                          const lvlLocked = heroEffLevel < reqLvl;
                           return (
-                            <div key={sp.id} className={`p-3 rounded-xl border space-y-1 text-xs ${used ? 'bg-slate-950/50 border-slate-800 opacity-60' : 'bg-rose-950/25 border-rose-700/50'}`}>
+                            <div key={sp.id} className={`p-3 rounded-xl border space-y-1 text-xs ${used || lvlLocked ? 'bg-slate-950/50 border-slate-800 opacity-60' : 'bg-rose-950/25 border-rose-700/50'}`}>
                               <div className="flex items-center justify-between gap-2">
                                 <strong className="text-rose-200">[D20:{sp.rolledD20}] {sp.name}</strong>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-amber-300 font-bold">
-                                  Nv.{sp.spellLevel}
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${lvlLocked ? 'bg-red-950 text-red-200 border border-red-600/60' : 'bg-rose-950 text-amber-300'}`}>
+                                  {lvlLocked ? `🔒 Req. Nv.${reqLvl}` : `Nv.${reqLvl}`}
                                 </span>
                               </div>
                               <div className="text-[10px] text-sky-300 font-semibold">📊 {sp.usesLabel}</div>
@@ -3648,11 +3708,15 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                               <div className="flex gap-1.5 mt-1">
                                 <button
                                   type="button"
-                                  disabled={used}
+                                  disabled={used || lvlLocked}
                                   onClick={() => castSpell(sp)}
                                   className="flex-1 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
                                 >
-                                  {used ? '✓ Usado' : '✨ Lanzar (Vientos 2D6)'}
+                                  {lvlLocked
+                                    ? `🔒 Requiere Nivel ${reqLvl} (eres Nv.${heroEffLevel})`
+                                    : used
+                                    ? '✓ Usado'
+                                    : '✨ Lanzar (Vientos 2D6)'}
                                 </button>
                                 {used && (
                                   <button
@@ -3742,26 +3806,36 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                           <strong className="text-xs text-purple-200">{sc.name}</strong>
                           <span className="text-[10px] text-amber-300 font-bold">Nv.{sc.level}</span>
                         </div>
-                        {sc.spells.map((sp) => {
+                        {sc.spells.map((sp, spIdx) => {
                           const spId = `fqsp_${sc.id}_${sp.name}`;
+                          const reqLvl = getSpellRequiredLevel(sp, spIdx, sc);
+                          const lvlLocked = heroEffLevel < reqLvl;
                           const maxUses = sc.level === 1 ? 3 : sc.level === 2 ? 2 : 1;
                           const usedCount = Number(spellRepeats[spId] || 0);
                           const isExhausted = usedCount >= maxUses;
                           const needsPM = usedCount >= 1;
                           return (
-                            <div key={spId} className={`p-2.5 rounded-xl border space-y-1 text-xs ${isExhausted ? 'bg-slate-950/50 border-slate-800 opacity-55' : 'bg-slate-950/90 border-purple-900/50'}`}>
+                            <div key={spId} className={`p-2.5 rounded-xl border space-y-1 text-xs ${isExhausted || lvlLocked ? 'bg-slate-950/50 border-slate-800 opacity-55' : 'bg-slate-950/90 border-purple-900/50'}`}>
                               <div className="flex items-center justify-between gap-1.5">
-                                <strong className="text-sky-200">{sp.name}</strong>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-950 text-amber-200 font-bold">
-                                  Usos: {maxUses - usedCount}/{maxUses}
-                                </span>
+                                <strong className={lvlLocked ? 'text-stone-400' : 'text-sky-200'}>{sp.name}</strong>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${lvlLocked ? 'bg-red-950 text-red-200 border border-red-600/60' : 'bg-stone-800 text-stone-300'}`}>
+                                    {lvlLocked ? `🔒 Nv.${reqLvl}` : `Nv.${reqLvl}`}
+                                  </span>
+                                  {!lvlLocked && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-950 text-amber-200 font-bold">
+                                      Usos: {maxUses - usedCount}/{maxUses}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <p className="text-[11px] text-slate-300 leading-snug">{sp.text}</p>
                               <div className="flex gap-1.5">
                                 <button
                                   type="button"
-                                  disabled={isExhausted}
+                                  disabled={isExhausted || lvlLocked}
                                   onClick={async () => {
+                                    if (lvlLocked) return;
                                     await castSpell({
                                       id: `${spId}_${usedCount}`,
                                       fqSpellKey: spId,
@@ -3775,7 +3849,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                   }}
                                   className="flex-1 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
                                 >
-                                  {isExhausted
+                                  {lvlLocked
+                                    ? `🔒 Requiere Nivel ${reqLvl} (eres Nv.${heroEffLevel})`
+                                    : isExhausted
                                     ? '✓ Agotado este reto'
                                     : needsPM
                                       ? '✨ Repetir (1 PM · Vientos 2D6)'
@@ -3809,30 +3885,36 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   </div>
                 )}
 
-                {/* Progresión por Rangos (Nivel / XP) — SIN SPOILERS DE RANGOS FUTUROS */}
+                {/* Progresión por Niveles (Nv. 1 → Nv. 10) */}
                 <div className="grimoire-panel rounded-2xl p-4 space-y-2">
                   <h3 className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                    <TrendingUp className="w-4 h-4" /> Tus Rangos (Rango Actual: {hero.level || 1})
+                    <TrendingUp className="w-4 h-4" /> Camino de Niveles (Nivel Actual: Nv. {heroEffLevel})
                   </h3>
                   <div className="space-y-1.5 text-xs">
-                    {LEVEL_TABLE.map((r, idx) => {
-                      const unlocked = r.level <= (hero.level || 1);
+                    {LEVEL_TABLE.map((r) => {
+                      const unlocked = r.level <= heroEffLevel;
+                      const abAtLevel = progAbilities.find((a) => a.minLevel === r.level);
                       return (
                         <div
                           key={r.level}
-                          className={`p-2.5 rounded-xl border flex items-start gap-2 ${
+                          className={`p-2.5 rounded-xl border flex items-start justify-between gap-2 ${
                             unlocked
                               ? 'bg-emerald-950/30 border-emerald-700/50 text-stone-100'
-                              : 'bg-stone-950/60 border-stone-800/70 text-stone-500'
+                              : 'bg-stone-950/60 border-stone-800/70 text-stone-400'
                           }`}
                         >
-                          <span className={`font-bold shrink-0 ${unlocked ? 'text-emerald-400' : 'text-stone-600'}`}>
-                            {unlocked ? '✓' : '🔒'} R{r.level} · {r.rankTitle}
-                          </span>
-                          <span className="leading-snug text-[11px]">
-                            {unlocked
-                              ? fqRanks[idx] || r.reward
-                              : `Secreto — Se desbloquea al alcanzar ${r.xp} XP.`}
+                          <div className="min-w-0">
+                            <div className={`font-bold ${unlocked ? 'text-emerald-300' : 'text-stone-400'}`}>
+                              {unlocked ? '✓' : '🔒'} Nv.{r.level} · {r.rankTitle}
+                            </div>
+                            <div className="leading-snug text-[11px] text-stone-300 mt-0.5">
+                              {abAtLevel
+                                ? `⚡ Desbloquea: ${abAtLevel.icon} ${abAtLevel.name}`
+                                : r.reward}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono text-amber-300/90 shrink-0">
+                            {r.xp} XP
                           </span>
                         </div>
                       );
