@@ -83,6 +83,7 @@ import { rollMaterialDrop } from '../data/craftingSystem';
 import { DIGITAL_LOOT_CATALOG, generateProceduralLoot, getRarityMeta } from '../data/lootCatalog';
 import { DUNGEON_NPCS, generateProceduralPuzzle } from '../data/puzzlesAndNpcs';
 import { buildInitiativeDeck } from '../data/zargonAndInitiative';
+import { MONSTER_TACTICAL_TRAITS } from '../data/levelGating';
 import ZargonSkillsModal from './ZargonSkillsModal';
 import InitiativeModal from './InitiativeModal';
 
@@ -3695,6 +3696,30 @@ export default function TacticalBoard({
                           </span>
                         </div>
                         <p className="text-[11px] text-stone-200 mt-1 leading-snug">{entry.spell.text}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {(() => {
+                const tTrait = MONSTER_TACTICAL_TRAITS[selectedMonsterObj.monster?.id];
+                if (!tTrait) return null;
+                return (
+                  <div className="p-2.5 rounded-xl bg-stone-950/90 border border-amber-700/50 space-y-1 text-[11px]">
+                    {tTrait.vulnerable && (
+                      <div className="text-orange-300">
+                        <strong>🔥 Vulnerable:</strong> {tTrait.vulnerable}
+                      </div>
+                    )}
+                    {tTrait.immune && (
+                      <div className="text-sky-300">
+                        <strong>🛡️ Inmune:</strong> {tTrait.immune}
+                      </div>
+                    )}
+                    {tTrait.trait && (
+                      <div className="text-amber-200">
+                        <strong>⚡ Rasgo Táctico:</strong> {tTrait.trait}
                       </div>
                     )}
                   </div>

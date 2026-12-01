@@ -49,6 +49,7 @@ import {
 } from '../data/characterSystem';
 import { OFFICIAL_ALCHEMY_DECK } from '../data/officialCards';
 import { generateContractBoard } from '../data/proceduralEngine';
+import { checkItemLevelRequirement } from '../data/levelGating';
 
 export default function CityHubPanel({
   heroes = [],
@@ -1225,21 +1226,26 @@ export default function CityHubPanel({
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                   {EQUIPMENT_CATALOG.filter((e) => e.price > 0).map((e) => {
                     const price = calcPrice(e.price, 'herreria');
+                    const lvlReq = checkItemLevelRequirement(e, activeHero);
                     return (
                       <div
                         key={e.id}
-                        className="p-2.5 rounded-xl bg-stone-900/80 border border-stone-800 flex items-center justify-between gap-2 text-xs"
+                        className={`p-2.5 rounded-xl bg-stone-900/80 border flex items-center justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
                       >
                         <div>
                           <strong className="text-stone-100">{e.name}</strong>{' '}
-                          <span className="text-emerald-300">({e.dice})</span>
+                          <span className="text-emerald-300">({e.dice})</span>{' '}
+                          <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
+                            {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
+                          </span>
                           <div className="text-[11px] text-stone-400">{e.traits}</div>
                         </div>
                         <button
-                          onClick={() => handleBuyGear(e)}
-                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold whitespace-nowrap cursor-pointer"
+                          disabled={!lvlReq.ok}
+                          onClick={() => handleBuyGear({ ...e, minLevel: lvlReq.minLevel })}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-black font-bold whitespace-nowrap cursor-pointer"
                         >
-                          {price} MO
+                          {lvlReq.ok ? `${price} MO` : `🔒 Nv.${lvlReq.minLevel}`}
                         </button>
                       </div>
                     );
@@ -1435,21 +1441,28 @@ export default function CityHubPanel({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
                 {OFFICIAL_ALCHEMY_DECK.map((pot) => {
                   const price = calcPrice(pot.price || 150, 'alquimista');
+                  const lvlReq = checkItemLevelRequirement(pot, activeHero);
                   return (
                     <div
                       key={pot.id}
-                      className="p-3 rounded-xl bg-stone-950/80 border border-stone-800 flex flex-col justify-between gap-2 text-xs"
+                      className={`p-3 rounded-xl bg-stone-950/80 border flex flex-col justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-emerald-200">{pot.name}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-bold whitespace-nowrap">
-                            {pot.dice || '1 uso'}
-                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
+                              {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
+                            </span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-bold whitespace-nowrap">
+                              {pot.dice || '1 uso'}
+                            </span>
+                          </div>
                         </div>
                         <p className="text-[11px] text-stone-300 leading-snug">{pot.text}</p>
                       </div>
                       <button
+                        disabled={!lvlReq.ok}
                         onClick={() =>
                           handleBuyGear({
                             name: pot.name,
@@ -1457,11 +1470,12 @@ export default function CityHubPanel({
                             dice: pot.dice || '1 uso',
                             traits: pot.text,
                             price: pot.price || 150,
+                            minLevel: lvlReq.minLevel,
                           })
                         }
-                        className="w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer"
+                        className="w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-[11px] cursor-pointer"
                       >
-                        Comprar ({price} MO)
+                        {lvlReq.ok ? `Comprar (${price} MO)` : `🔒 Requiere Nivel ${lvlReq.minLevel}`}
                       </button>
                     </div>
                   );

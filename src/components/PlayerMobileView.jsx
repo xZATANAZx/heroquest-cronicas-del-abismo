@@ -18,6 +18,11 @@ import {
   Building2,
 } from 'lucide-react';
 import {
+  checkItemLevelRequirement,
+  getHeroEffectiveLevel,
+  getItemRequiredLevel,
+} from '../data/levelGating';
+import {
   ATTRIBUTES,
   CLASSES,
   RACES,
@@ -505,9 +510,19 @@ function getItemActivePower(item) {
   return null;
 }
 
-// Verifica si un héroe (por su clase oficial de FetenQuest 4.1) puede equipar un objeto según sus restricciones
+// Verifica si un héroe (por su nivel y clase oficial de FetenQuest 4.1) puede equipar un objeto según sus restricciones
 function checkCanEquip(item, heroOrClassId) {
   const heroObj = typeof heroOrClassId === 'object' && heroOrClassId !== null ? heroOrClassId : { classId: heroOrClassId };
+  // 0. Verificar restricción de nivel del héroe (Armas, Armaduras, Accesorios, Artefactos)
+  const lvlCheck = checkItemLevelRequirement(item, heroObj);
+  if (!lvlCheck.ok) {
+    return {
+      ok: false,
+      levelLocked: true,
+      minLevel: lvlCheck.minLevel,
+      reason: `Requiere Nv. ${lvlCheck.minLevel} (eres Nv. ${lvlCheck.heroLevel})`,
+    };
+  }
   const fqId = (heroObj.fqHeroId || '').toLowerCase();
   const classId = (heroObj.classId || '').toLowerCase();
   const className = (heroObj.className || '').toLowerCase();
@@ -659,6 +674,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [activePuzzle, setActivePuzzle] = useState(null);
   const dismissedPuzzleIdsRef = useRef(new Set());
   const [initiativeBanner, setInitiativeBanner] = useState(null);
+  const [deathSaves, setDeathSaves] = useState({ successes: 0, failures: 0, lastRoll: null });
   const [mobileInboxQueue, setMobileInboxQueue] = useState([]);
   const [inboxHistoryOpen, setInboxHistoryOpen] = useState(false);
   const seenInboxIdsRef = useRef(new Set());
@@ -2232,6 +2248,157 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               </div>
             </div>
 
+            {/* 💀 INCONSCIENTE · SALVACIONES DE MUERTE (D20) cuando PC === 0 */}
+            {(hero.currentPC ?? hero.maxPC) <= 0 ? (
+              <div className="rounded-2xl p-3.5 border-2 border-red-600/80 bg-gradient-to-b from-red-950/90 to-stone-950 space-y-2.5 shadow-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider text-red-300">
+                      💀 Inconsciente · Salvación de Muerte (D20)
+                    </div>
+                    <div className="text-[11px] text-stone-300">
+                      10–19: Éxito · 1–9: Fallo · 20: ¡Revives con 1 PC! (3 éxitos = estable · 3 fallos = muerto)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                  <div className="p-2 rounded-xl bg-emerald-950/60 border border-emerald-700/60">
+                    <div className="text-[10px] text-emerald-300 font-bold uppercase">Éxitos</div>
+                    <div className="font-black text-base text-emerald-200">{deathSaves.successes} / 3</div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-red-950/70 border border-red-700/60">
+                    <div className="text-[10px] text-red-300 font-bold uppercase">Fallos</div>
+                    <div className="font-black text-base text-red-200">{deathSaves.failures} / 3</div>
+                  </div>
+                </div>
+
+                {deathSaves.lastRoll && (
+                  <div className="text-center text-xs font-bold text-amber-200 bg-black/40 rounded-lg py-1.5 px-2">
+                    {deathSaves.lastRoll}
+                  </div>
+                )}
+
+                {deathSaves.failures >= 3 ? (
+                  <div className="text-center text-xs font-black text-red-300 py-1">
+                    ☠️ Has caído en combate. Solo una resurrección o intervención del DM puede devolverte.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const r = Math.floor(Math.random() * 20) + 1;
+                        if (r === 20) {
+                          setDeathSaves({ successes: 0, failures: 0, lastRoll: null });
+                          await pushHeroUpdate({ ...hero, currentPC: 1 });
+                          showToast('✨ ¡CRÍTICO 20 en Salvación de Muerte! Revives con 1 PC y puedes actuar.');
+                          return;
+                        }
+                        if (r >= 10) {
+                          const nextS = deathSaves.successes + 1;
+                          if (nextS >= 3) {
+                            setDeathSaves({ successes: 0, failures: 0, lastRoll: null });
+                            await pushHeroUpdate({ ...hero, currentPC: 1 });
+                            showToast(`💚 ¡D20=${r}! Alcanzaste 3 éxitos y recuperas la consciencia con 1 PC.`);
+                          } else {
+                            setDeathSaves({ ...deathSaves, successes: nextS, lastRoll: `🎲 D20 = ${r} → ✅ Éxito (${nextS}/3)` });
+                          }
+                        } else {
+                          const nextF = deathSaves.failures + 1;
+                          setDeathSaves({
+                            ...deathSaves,
+                            failures: nextF,
+                            lastRoll: `🎲 D20 = ${r} → ❌ Fallo (${nextF}/3)`,
+                          });
+                        }
+                      }}
+                      className="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-600 text-white text-xs font-black cursor-pointer shadow"
+                    >
+                      🎲 Tirar Salvación D20
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setDeathSaves({ successes: 0, failures: 0, lastRoll: null });
+                        await pushHeroUpdate({ ...hero, currentPC: 1 });
+                        showToast('🤝 Un aliado te ayudó a levantarte (+1 PC).');
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      🤝 Me levantan (+1 PC)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextF = Math.min(3, deathSaves.failures + 2);
+                        setDeathSaves({
+                          ...deathSaves,
+                          failures: nextF,
+                          lastRoll: `💥 Golpe recibido inconsciente (+2 fallos → ${nextF}/3)`,
+                        });
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-red-300 text-xs font-bold cursor-pointer"
+                      title="Si un monstruo te golpea mientras estás inconsciente"
+                    >
+                      💥 Golpe (+2 fallos)
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* 🏕️ Acciones Tácticas Rápidas (Descanso Corto + Ayudar Aliado) */
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const curPM = hero.currentPM ?? hero.maxPM;
+                    const curPC = hero.currentPC ?? hero.maxPC;
+                    if (curPM < hero.maxPM) {
+                      const nextPM = Math.min(hero.maxPM, curPM + 1);
+                      await pushHeroUpdate({ ...hero, currentPM: nextPM });
+                      showToast(`🏕️ Descanso Corto: recuperaste +1 PM (${nextPM}/${hero.maxPM}).`);
+                    } else if (curPC < hero.maxPC) {
+                      const nextPC = Math.min(hero.maxPC, curPC + 1);
+                      await pushHeroUpdate({ ...hero, currentPC: nextPC });
+                      showToast(`🏕️ Segundo Aliento (Descanso Corto): recuperaste +1 PC (${nextPC}/${hero.maxPC}).`);
+                    } else {
+                      showToast('✨ Ya tienes tus PC y PM al máximo.');
+                    }
+                  }}
+                  className="py-2 px-3 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-700/60 text-indigo-100 text-[11px] font-bold cursor-pointer text-left"
+                  title="Fuera de combate: gasta tu turno para recuperar +1 PM (o +1 PC si PM están llenos)"
+                >
+                  <div>🏕️ Descanso Corto</div>
+                  <div className="text-[10px] text-indigo-300/80 font-normal">Fuera de combate: +1 PM / +1 PC</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    showToast('🤝 Acción Ayudar: das +2 a la tirada D20 o +1 DC a un aliado adyacente.');
+                    try {
+                      await fetch('/api/actions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          heroId: hero.id,
+                          heroName: hero.name,
+                          action: '🤝 Acción Ayudar (+2 D20 o +1 DC a un aliado adyacente)',
+                        }),
+                      });
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="py-2 px-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-100 text-[11px] font-bold cursor-pointer text-left"
+                  title="Gasta tu acción para potenciar a un compañero adyacente"
+                >
+                  <div>🤝 Ayudar Aliado</div>
+                  <div className="text-[10px] text-emerald-300/80 font-normal">+2 D20 o +1 DC a un compañero</div>
+                </button>
+              </div>
+            )}
+
             {/* Stats de Combate HQ (actualizados en vivo con Buffs/Debuffs) */}
             <div className="grid grid-cols-4 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-red-950/30 border border-red-900/50">
@@ -2539,6 +2706,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             .reduce((sum, it) => sum + (it.defDiceVal || 0), 0);
 
           const renderItemCard = (it) => {
+            const lvlReq = checkItemLevelRequirement(it, hero);
             const compat = checkCanEquip(it, hero);
             const slotMeta = !it.isConsumable ? getEquipSlotInfo(it) : null;
             const rMeta = getRarityMeta(it.rarity || 'comun');
@@ -2570,6 +2738,15 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       </span>
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-stone-800 text-amber-300">
                         {it.type}
+                      </span>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded border ${
+                          lvlReq.ok
+                            ? 'bg-stone-900 border-stone-700 text-stone-300'
+                            : 'bg-red-950/90 border-red-500/80 text-red-200'
+                        }`}
+                      >
+                        {lvlReq.ok ? `Nv. ${lvlReq.minLevel}` : `🔒 Nv. ${lvlReq.minLevel}`}
                       </span>
                       {slotMeta && slotMeta.slot !== 'misc' && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200">
@@ -2725,10 +2902,21 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   )}
                   {it.isConsumable && (
                     <button
-                      onClick={() => consumeItem(it.id)}
-                      className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-black cursor-pointer"
+                      disabled={!lvlReq.ok}
+                      onClick={() => {
+                        if (!lvlReq.ok) {
+                          showToast(`🔒 ${it.name} requiere Nivel ${lvlReq.minLevel} (eres Nv. ${lvlReq.heroLevel}).`);
+                          return;
+                        }
+                        consumeItem(it.id);
+                      }}
+                      className={`flex-1 py-2 rounded-xl text-xs font-black ${
+                        lvlReq.ok
+                          ? 'bg-amber-500 hover:bg-amber-400 text-black cursor-pointer'
+                          : 'bg-stone-800 border border-red-800/60 text-red-300 cursor-not-allowed'
+                      }`}
                     >
-                      🧪 Usar / Beber
+                      {lvlReq.ok ? '🧪 Usar / Beber' : `🔒 Requiere Nv. ${lvlReq.minLevel}`}
                     </button>
                   )}
                   {allHeroes.filter((h) => h.id !== hero.id).length > 0 && (
@@ -4883,17 +5071,23 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
                       {EQUIPMENT_CATALOG.filter((e) => e.price > 0).map((e) => {
                         const price = calcMyPrice(e.price, 'herreria');
+                        const lvlReq = checkItemLevelRequirement(e, hero);
                         return (
-                          <div key={e.id} className="p-2.5 rounded-xl bg-slate-900/85 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                          <div key={e.id} className={`p-2.5 rounded-xl bg-slate-900/85 border flex items-center justify-between gap-2 text-xs ${lvlReq.ok ? 'border-slate-800' : 'border-red-900/60 opacity-75'}`}>
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-100">
-                                {e.name} <span className="text-emerald-300">({e.dice})</span>
+                              <div className="font-bold text-slate-100 flex items-center gap-1.5 flex-wrap">
+                                <span>{e.name}</span>
+                                <span className="text-emerald-300">({e.dice})</span>
+                                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
+                                  {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
+                                </span>
                               </div>
                               <div className="text-[10px] text-slate-400 leading-snug">{e.traits}</div>
                             </div>
                             <button
-                              disabled={(hero.gold || 0) < price}
+                              disabled={!lvlReq.ok || (hero.gold || 0) < price}
                               onClick={async () => {
+                                if (!lvlReq.ok) return;
                                 await pushHeroUpdate({
                                   ...hero,
                                   gold: (hero.gold || 0) - price,
@@ -4906,6 +5100,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                       dice: e.dice,
                                       traits: e.traits,
                                       special: e.traits,
+                                      minLevel: lvlReq.minLevel,
                                       equipped: false,
                                       qty: 1,
                                     },
@@ -4915,7 +5110,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black text-[10px] cursor-pointer shrink-0"
                             >
-                              {price} MO
+                              {lvlReq.ok ? `${price} MO` : `🔒 Nv.${lvlReq.minLevel}`}
                             </button>
                           </div>
                         );
@@ -5047,17 +5242,23 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
                       {OFFICIAL_ALCHEMY_DECK.map((pot) => {
                         const price = calcMyPrice(pot.price || 150, 'alquimista');
+                        const lvlReq = checkItemLevelRequirement(pot, hero);
                         return (
-                          <div key={pot.id} className="p-2.5 rounded-xl bg-slate-900/85 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+                          <div key={pot.id} className={`p-2.5 rounded-xl bg-slate-900/85 border flex items-center justify-between gap-2 text-xs ${lvlReq.ok ? 'border-slate-800' : 'border-red-900/60 opacity-75'}`}>
                             <div className="min-w-0">
-                              <div className="font-bold text-emerald-200">
-                                {pot.name} <span className="text-amber-300 text-[10px]">({pot.dice || '1 uso'})</span>
+                              <div className="font-bold text-emerald-200 flex items-center gap-1.5 flex-wrap">
+                                <span>{pot.name}</span>
+                                <span className="text-amber-300 text-[10px]">({pot.dice || '1 uso'})</span>
+                                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
+                                  {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
+                                </span>
                               </div>
                               <div className="text-[10px] text-slate-300 leading-snug">{pot.text}</div>
                             </div>
                             <button
-                              disabled={(hero.gold || 0) < price}
+                              disabled={!lvlReq.ok || (hero.gold || 0) < price}
                               onClick={async () => {
+                                if (!lvlReq.ok) return;
                                 await pushHeroUpdate({
                                   ...hero,
                                   gold: (hero.gold || 0) - price,
@@ -5070,6 +5271,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                       dice: pot.dice || '1 uso',
                                       traits: pot.text,
                                       special: pot.text,
+                                      minLevel: lvlReq.minLevel,
                                       equipped: false,
                                       qty: 1,
                                     },
@@ -5079,7 +5281,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black text-[10px] cursor-pointer shrink-0"
                             >
-                              {price} MO
+                              {lvlReq.ok ? `${price} MO` : `🔒 Nv.${lvlReq.minLevel}`}
                             </button>
                           </div>
                         );
