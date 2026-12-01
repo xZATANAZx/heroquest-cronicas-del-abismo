@@ -658,6 +658,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [mobileBankAmt, setMobileBankAmt] = useState(50);
   const [activePuzzle, setActivePuzzle] = useState(null);
   const dismissedPuzzleIdsRef = useRef(new Set());
+  const [initiativeBanner, setInitiativeBanner] = useState(null);
   const [mobileInboxQueue, setMobileInboxQueue] = useState([]);
   const [inboxHistoryOpen, setInboxHistoryOpen] = useState(false);
   const seenInboxIdsRef = useRef(new Set());
@@ -774,6 +775,16 @@ export default function PlayerMobileView({ initialPlayerParam }) {
         }
 
         // Revisar si el DM abrió o cerró la Ciudad para los celulares
+        try {
+          const iRes = await fetch('/api/initiative', { cache: 'no-store' });
+          if (iRes.ok) {
+            const iData = await iRes.json();
+            setInitiativeBanner(iData?.enabled ? iData : null);
+          }
+        } catch {
+          // ignore initiative polling errors
+        }
+
         try {
           const cRes = await fetch('/api/city-mode', { cache: 'no-store' });
           if (cRes.ok) {
@@ -2089,6 +2100,50 @@ export default function PlayerMobileView({ initialPlayerParam }) {
             </button>
           </div>
         )}
+
+        {/* Banner en vivo de Iniciativa Dinámica (sincronizado desde el DM) */}
+        {initiativeBanner?.enabled && (() => {
+          const card = initiativeBanner.currentCard;
+          const isMyTurn = card?.kind === 'hero' && card?.heroId === hero?.id;
+          const isZargon = card?.kind === 'zargon';
+          const isTwist = card?.kind === 'twist';
+          return (
+            <div
+              className={`mt-2 px-3 py-2 rounded-xl border text-xs font-bold shadow-lg flex items-center justify-between gap-2 ${
+                isMyTurn
+                  ? 'bg-gradient-to-r from-emerald-700 to-teal-700 border-emerald-300 text-white animate-pulse'
+                  : isZargon
+                  ? 'bg-gradient-to-r from-red-950 to-rose-900 border-red-500/80 text-red-100'
+                  : isTwist
+                  ? 'bg-gradient-to-r from-purple-950 to-indigo-900 border-purple-400/80 text-purple-100'
+                  : 'bg-indigo-950/90 border-indigo-600/70 text-indigo-100'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-black/30">
+                    ⚡ R{initiativeBanner.round || 1}
+                  </span>
+                  <span className="truncate font-black">
+                    {isMyTurn
+                      ? '🔥 ¡ES TU TURNO!'
+                      : card
+                      ? `${card.icon || '⚡'} ${card.name}`
+                      : 'Esperando primera carta...'}
+                  </span>
+                </div>
+                {isTwist && card?.subtitle && (
+                  <div className="text-[11px] font-normal text-purple-200 mt-0.5 leading-snug">
+                    {card.subtitle}
+                  </div>
+                )}
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/30 shrink-0">
+                {initiativeBanner.remainingCount || 0} rest.
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Notificación rápida de acciones (pociones, hechizos, habilidades, intercambio) */}
         {actionToast && (

@@ -82,6 +82,9 @@ import {
 import { rollMaterialDrop } from '../data/craftingSystem';
 import { DIGITAL_LOOT_CATALOG, generateProceduralLoot, getRarityMeta } from '../data/lootCatalog';
 import { DUNGEON_NPCS, generateProceduralPuzzle } from '../data/puzzlesAndNpcs';
+import { buildInitiativeDeck } from '../data/zargonAndInitiative';
+import ZargonSkillsModal from './ZargonSkillsModal';
+import InitiativeModal from './InitiativeModal';
 
 const COL_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const CELL = 32; // px por casilla en el plano SVG oficial
@@ -587,6 +590,184 @@ export default function TacticalBoard({
   const [d20Cd, setD20Cd] = useState(13);
   const [d20Mode, setD20Mode] = useState('normal'); // 'normal' | 'adv' | 'dis'
   const [d20Result, setD20Result] = useState(null);
+
+  // ==================== PODERES SECRETOS DE ZARGON (31) + INICIATIVA DINÁMICA (AGS) ====================
+  const [zargonSkillsOpen, setZargonSkillsOpen] = useState(false);
+  const [draftedZargonSkills, setDraftedZargonSkills] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hq_zargon_skills_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('hq_zargon_skills_v1', JSON.stringify(draftedZargonSkills));
+    } catch {
+      // ignore storage quota
+    }
+  }, [draftedZargonSkills]);
+
+  const [initiativeOpen, setInitiativeOpen] = useState(false);
+  const [initiative, setInitiative] = useState({
+    enabled: false,
+    round: 1,
+    currentCard: null,
+    deck: [],
+    acted: [],
+    zargonWaveCount: 1,
+    includeTwistCard: false,
+  });
+
+  const syncInitiativeToServer = (nextState) => {
+    fetch('/api/initiative', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        enabled: nextState.enabled,
+        round: nextState.round,
+        currentCard: nextState.currentCard,
+        remainingCount: nextState.deck.length,
+        totalCount: nextState.deck.length + nextState.acted.length + (nextState.currentCard ? 1 : 0),
+        actedNames: nextState.acted.map((c) => c.name),
+      }),
+    }).catch(() => {});
+  };
+
+  const toggleInitiativeEnabled = (nextEnabled) => {
+    setInitiative((prev) => {
+      const freshDeck = nextEnabled
+        ? buildInitiativeDeck(heroes, {
+            zargonWaveCount: prev.zargonWaveCount,
+            includeTwistCard: prev.includeTwistCard,
+          })
+        : [];
+      const next = {
+        ...prev,
+        enabled: nextEnabled,
+        round: 1,
+        currentCard: null,
+        deck: freshDeck,
+        acted: [],
+      };
+      syncInitiativeToServer(next);
+      return next;
+    });
+    showToast?.(
+      nextEnabled
+        ? '⚡ Iniciativa Dinámica activada y sincronizada con los celulares.'
+        : '🛡️ Volviste al Modo Clásico de turnos.'
+    );
+  };
+
+  const updateInitiativeConfig = (patch) => {
+    setInitiative((prev) => {
+      const merged = { ...prev, ...patch };
+      if (merged.enabled) {
+        merged.deck = buildInitiativeDeck(heroes, {
+          zargonWaveCount: merged.zargonWaveCount,
+          includeTwistCard: merged.includeTwistCard,
+        });
+        merged.currentCard = null;
+        merged.acted = [];
+      }
+      syncInitiativeToServer(merged);
+      return merged;
+    });
+  };
+
+  const drawNextInitiativeCard = () => {
+    setInitiative((prev) => {
+      if (!prev.enabled) return prev;
+      if (prev.deck.length === 0) return prev;
+      const [nextCard, ...rest] = prev.deck;
+      const nextActed = prev.currentCard ? [...prev.acted, prev.currentCard] : prev.acted;
+      const next = {
+        ...prev,
+        currentCard: nextCard,
+        deck: rest,
+        acted: nextActed,
+      };
+      syncInitiativeToServer(next);
+      if (nextCard.kind === 'zargon') {
+        setTurnPhase('dm');
+      } else if (nextCard.kind === 'hero') {
+        setTurnPhase('heroes');
+      }
+      showToast?.(`${nextCard.icon} Ronda ${prev.round}: ${nextCard.name}`);
+      return next;
+    });
+  };
+
+  const startNewInitiativeRound = () => {
+    setInitiative((prev) => {
+      const nextRound = prev.round + 1;
+      const freshDeck = buildInitiativeDeck(heroes, {
+        zargonWaveCount: prev.zargonWaveCount,
+        includeTwistCard: prev.includeTwistCard,
+      });
+      const next = {
+        ...prev,
+        round: nextRound,
+        currentCard: null,
+        deck: freshDeck,
+        acted: [],
+      };
+      syncInitiativeToServer(next);
+      setRoundNum(nextRound);
+      onAdvanceGlobalTurn?.(nextRound);
+      showToast?.(`🔄 Ronda ${nextRound}: Mazo de Iniciativa barajado (${freshDeck.length} cartas).`);
+      return next;
+    });
+  };
+
+  const moveUpcomingInitiativeCard = (idx, dir) => {
+    setInitiative((prev) => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.deck.length) return prev;
+      const nextDeck = [...prev.deck];
+      [nextDeck[idx], nextDeck[target]] = [nextDeck[target], nextDeck[idx]];
+      const next = { ...prev, deck: nextDeck };
+      syncInitiativeToServer(next);
+      return next;
+    });
+  };
+
+  const resetInitiativeDeck = () => {
+    setInitiative((prev) => {
+      const freshDeck = buildInitiativeDeck(heroes, {
+        zargonWaveCount: prev.zargonWaveCount,
+        includeTwistCard: prev.includeTwistCard,
+      });
+      const next = {
+        ...prev,
+        round: 1,
+        currentCard: null,
+        deck: freshDeck,
+        acted: [],
+      };
+      syncInitiativeToServer(next);
+      setRoundNum(1);
+      showToast?.('♻️ Iniciativa reiniciada a Ronda 1.');
+      return next;
+    });
+  };
+
+  const handleActivateZargonSkill = (skill) => {
+    showToast?.(`😈 Poder de Zargon activado: ${skill.name}`);
+    if (onDispatchHeroEvent) {
+      onDispatchHeroEvent('ALL', {
+        kind: 'trap',
+        icon: skill.icon || '😈',
+        title: `😈 Poder de Zargon: ${skill.name}`,
+        badge: skill.actionType || 'Zargon Skill',
+        narrative: skill.heroBroadcast || skill.effect,
+      });
+    }
+  };
+
+  const zargonReadyCount = draftedZargonSkills.filter((d) => !d.used).length;
 
   const toggleTurnPhase = () => {
     if (turnPhase === 'heroes') {
@@ -2268,6 +2449,39 @@ export default function TacticalBoard({
 
             <button
               type="button"
+              onClick={() => setZargonSkillsOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-red-800 hover:bg-red-700 text-white font-bold text-[11px] cursor-pointer border border-red-500/60"
+              title="Poderes Secretos de Zargon (31 habilidades del DM)"
+            >
+              😈 Zargon{draftedZargonSkills.length > 0 ? ` (${zargonReadyCount}/${draftedZargonSkills.length})` : ''}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setInitiativeOpen(true)}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer border ${
+                initiative.enabled
+                  ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-400 text-white'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-indigo-200'
+              }`}
+              title="Sistema de Iniciativa Dinámica (Cartas de Turno)"
+            >
+              ⚡ {initiative.enabled ? (initiative.currentCard ? `R${initiative.round}: ${initiative.currentCard.name}` : `Iniciativa R${initiative.round}`) : 'Iniciativa'}
+            </button>
+
+            {initiative.enabled && (
+              <button
+                type="button"
+                onClick={initiative.deck.length > 0 ? drawNextInitiativeCard : startNewInitiativeRound}
+                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] cursor-pointer"
+                title={initiative.deck.length > 0 ? 'Robar siguiente carta de iniciativa' : 'Barajar nueva ronda'}
+              >
+                {initiative.deck.length > 0 ? `🃏 Siguiente (${initiative.deck.length})` : `🔄 R${initiative.round + 1}`}
+              </button>
+            )}
+
+            <button
+              type="button"
               onClick={toggleFullscreenMode}
               className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-[11px] flex items-center gap-1 cursor-pointer shadow"
               title="Salir de Pantalla Completa (ESC)"
@@ -2347,6 +2561,26 @@ export default function TacticalBoard({
               </button>
               <button
                 type="button"
+                onClick={() => setZargonSkillsOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-red-900 hover:bg-red-800 border border-red-600/70 text-red-100 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow"
+                title="Poderes Secretos de Zargon (31 habilidades del DM)"
+              >
+                😈 Poderes Zargon{draftedZargonSkills.length > 0 ? ` (${zargonReadyCount}/${draftedZargonSkills.length})` : ''}
+              </button>
+              <button
+                type="button"
+                onClick={() => setInitiativeOpen(true)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow border ${
+                  initiative.enabled
+                    ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-400 text-white'
+                    : 'bg-stone-900 hover:bg-stone-800 border-indigo-700/60 text-indigo-200'
+                }`}
+                title="Sistema de Iniciativa Dinámica (Cartas de Turno estilo AGS)"
+              >
+                ⚡ Iniciativa{initiative.enabled ? ` ON (R${initiative.round})` : ''}
+              </button>
+              <button
+                type="button"
                 onClick={toggleFullscreenMode}
                 className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
                 title="Abre el Modo Mesa en Pantalla Completa con tablero gigante y botones rápidos a la mano"
@@ -2378,6 +2612,49 @@ export default function TacticalBoard({
               )}
             </div>
           </div>
+
+          {initiative.enabled && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-950/90 via-stone-900 to-stone-950 border border-indigo-600/60">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-800 text-indigo-100">
+                  ⚡ Ronda {initiative.round}
+                </span>
+                {initiative.currentCard ? (
+                  <span className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
+                    <span>{initiative.currentCard.icon}</span>
+                    <span>Turno Actual: {initiative.currentCard.name}</span>
+                    {initiative.currentCard.kind === 'twist' && (
+                      <span className="text-[11px] font-normal text-purple-200">
+                        — {initiative.currentCard.subtitle}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-xs text-indigo-200 font-semibold">
+                    Mazo listo ({initiative.deck.length} cartas) · Roba la primera carta de turno
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={initiative.deck.length > 0 ? drawNextInitiativeCard : startNewInitiativeRound}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow"
+                >
+                  {initiative.deck.length > 0
+                    ? `🃏 Siguiente Turno (${initiative.deck.length})`
+                    : `🔄 Nueva Ronda ${initiative.round + 1}`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInitiativeOpen(true)}
+                  className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-indigo-200 text-xs font-bold cursor-pointer"
+                >
+                  Configurar
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Barra de Oleadas (Solo aparece en misiones de Defensa del Bastión / Caravana) */}
           {currentMap._questRef?.plot?.id === 'defensa_oleadas' && (
@@ -5615,6 +5892,29 @@ export default function TacticalBoard({
           </div>
         );
       })()}
+
+      <ZargonSkillsModal
+        open={zargonSkillsOpen}
+        onClose={() => setZargonSkillsOpen(false)}
+        heroes={heroes}
+        draftedSkills={draftedZargonSkills}
+        setDraftedSkills={setDraftedZargonSkills}
+        onActivateSkill={handleActivateZargonSkill}
+        onOpenInitiative={() => setInitiativeOpen(true)}
+      />
+
+      <InitiativeModal
+        open={initiativeOpen}
+        onClose={() => setInitiativeOpen(false)}
+        heroes={heroes}
+        initiative={initiative}
+        onToggleEnabled={toggleInitiativeEnabled}
+        onUpdateConfig={updateInitiativeConfig}
+        onDrawNext={drawNextInitiativeCard}
+        onNewRound={startNewInitiativeRound}
+        onMoveUpcomingCard={moveUpcomingInitiativeCard}
+        onResetInitiative={resetInitiativeDeck}
+      />
     </div>
   );
 }

@@ -20,6 +20,15 @@ let CITY_MODE_OPEN = false;
 let CITY_SURVIVAL_MODE = 'relaxed';
 let CITY_VISIT_ID = 0;
 let CONTRACTS_BOARD = { contracts: [], votes: {} };
+let INITIATIVE_STATE = {
+  enabled: false,
+  round: 1,
+  currentCard: null,
+  remainingCount: 0,
+  totalCount: 0,
+  actedNames: [],
+  updatedAt: 0,
+};
 
 // Migrar archivo antiguo si existe para no perder héroes ya creados
 if (!fs.existsSync(DATA_DIR)) {
@@ -220,6 +229,24 @@ function localSyncAndTunnelPlugin() {
             visitId: CITY_VISIT_ID,
           })
         );
+      });
+
+      server.middlewares.use('/api/initiative', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store');
+        if (req.method === 'POST') {
+          const payload = await parseBody(req);
+          INITIATIVE_STATE = {
+            enabled: Boolean(payload.enabled),
+            round: Number(payload.round) || 1,
+            currentCard: payload.currentCard || null,
+            remainingCount: Number(payload.remainingCount) || 0,
+            totalCount: Number(payload.totalCount) || 0,
+            actedNames: Array.isArray(payload.actedNames) ? payload.actedNames : [],
+            updatedAt: Date.now(),
+          };
+        }
+        res.end(JSON.stringify({ ok: true, ...INITIATIVE_STATE }));
       });
 
       server.middlewares.use('/api/contracts', async (req, res) => {
