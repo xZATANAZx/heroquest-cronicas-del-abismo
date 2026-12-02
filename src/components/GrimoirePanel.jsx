@@ -58,8 +58,8 @@ const GLOSSARY = [
   { term: 'Materiales de Crafteo', cat: 'Crafteo', def: '12 ingredientes digitales divididos en Alquimia, Forja y Arcano que recoges de monstruos, muebles y trampas para fabricar sin cartas físicas.' },
   { term: 'Mezcla Experimental', cat: 'Crafteo', def: 'Combina 2–3 materiales cualquiera + una tirada de Arcano (d20) para descubrir pociones raras, bombas o efectos sorpresa.' },
   { term: 'Tónicos (Alto Riesgo)', cat: 'Crafteo', def: 'Brebajes muy poderosos (+2 DC por 2 turnos) que al terminar piden Fuerza (FUE CD 13) o tirar 1d6 en la Tabla de Efectos Secundarios.' },
-  { term: 'Nivelación de Artefactos (Nv.1–5)', cat: 'Crafteo', def: 'Mejora tus armas/armaduras en la Herrería con Gemas Abismales: Nv.2 repite 1 DC; Nv.3 +1 DC; Nv.4 daña Etéreos; Nv.5 Crítico en 19–20.' },
-  { term: 'Fama y Fichas de Reputación', cat: 'Ciudad', def: 'La Fama desbloquea Distritos y Seguidores Únicos. Las Fichas de Reputación (por Objetivos Secundarios) se canjean por Resurrección gratis, Decretos de Oro o Planos Secretos.' },
+  { term: 'Crafteo D20', cat: 'Crafteo', def: 'Forja armas y armaduras con 1D20 + FUE, o elabora pociones y accesorios rúnicos con 1D20 + MEN (CD 12 Común · CD 15 Raro · CD 18 Épico · 20 = Obra Maestra).' },
+  { term: 'Rangos por Retos', cat: 'Progresión', def: 'Tu héroe sube de Rango al completar misiones: R1 Aprendiz (0) · R2 Aventurero (7) · R3 Veterano (14) · R4 Defensor (21) · R5 Renombrado (28) · R6 Inspirador (35).' },
   { term: 'Profesión del Héroe', cat: 'Ciudad', def: 'Cada héroe elige 1 profesión (Herrero, Alquimista, Sacerdote, Explorador, Minero, Escriba, Mercader, Cazador) que da -20% en su edificio de Ciudad + un poder único dentro de la mazmorra.' },
   { term: 'Rasgo de Personalidad (Quirk)', cat: 'Héroe', def: 'Una peculiaridad equilibrada elegida al crear el personaje: otorga 1 ventaja táctica única y 1 manía divertida de rol.' },
   { term: 'Banquetes de Taberna', cat: 'Ciudad', def: 'Usa Raciones de Mazmorra en la Posada para empezar la siguiente misión con +2 PC temporales, +2 Mov o +1 DC en el primer combate.' },
@@ -219,15 +219,12 @@ export default function GrimoirePanel() {
 
           <div className="grimoire-panel rounded-2xl p-5 space-y-3">
             <h3 className="font-display text-lg font-bold text-sky-300 flex items-center gap-2">
-              <Building2 className="w-5 h-5" /> Ciudad Viva ("El Bastión de los Héroes")
+              <Building2 className="w-5 h-5" /> Ciudad (Fase Entre Retos)
             </h3>
             <ul className="text-xs text-stone-300 space-y-2 list-disc list-inside leading-relaxed">
-              <li><strong>6 Distritos:</strong> Taberna/Posada (descanso, Banquetes con Raciones, Tablón de 3 Contratos), Herrería, Alquimista/Escriba, Templo, Gremio y Banco.</li>
-              <li><strong>Fama y Reputación:</strong> La Fama desbloquea distritos y <strong>Seguidores Únicos</strong> (Capitán, Matatrolls, Bailarina, Aprendiz). Las <strong>Fichas de Reputación</strong> se canjean por Resurrección gratis, Decretos de Oro o Planos Secretos.</li>
-              <li><strong>Profesión (1 por Héroe):</strong> Da <strong>-20% de descuento</strong> en su distrito de Ciudad + un <strong>bono único en la mazmorra</strong>.</li>
-              <li><strong>Familiares de Utilidad:</strong> Cuervo Vigía, Sabueso de Caza, Hurón Ladronzuelo y Búho Rúnico.</li>
-              <li><strong>Relajado vs Supervivencia (Ciudad + Misiones):</strong> En <strong>Relajado</strong> tienes posada 10 MO y balance estándar; en <strong>Supervivencia</strong> la ciudad exige Banco (25 MO posada) y en las <strong>Misiones Oficiales y Procedurales</strong> los monstruos ganan +1 PC, los Jefes suben a Élite y las trampas +2 CD, pero ganas <strong>+25% XP y +20% Oro</strong>.</li>
-              <li><strong>Botica Oficial y Herrería Separadas:</strong> La Herrería maneja Forja, Armería, Nivelación de Artefactos y Reciclaje; la Torre del Alquimista maneja Pociones, Venenos, Runas, Mezclas Experimentales y las <strong>20 Pociones Oficiales de Alquimia</strong>.</li>
+              <li><strong>5 Distritos:</strong> Posada y 30 Eventos de Ciudad, Herrería y Crafteo D20, Alquimista y Botica (20 Pociones), Librería (20 Pergaminos de 1 uso) y Templo (Resurrección y Cicatrices de Batalla).</li>
+              <li><strong>Rangos por Retos:</strong> Los héroes ascienden completando retos (0 / 7 / 14 / 21 / 28 / 35), sin candados de nivel en armas, hechizos ni pociones.</li>
+              <li><strong>Usos y Recuperación:</strong> Pergaminos son de 1 solo uso; Hechizos/Runas se recuperan entre misiones (o con Pócima de Recuerdo/Sabiduría Ancestral); Habilidades 1/misión o condición (recarga con Sabiduría Ancestral máx. 1/misión).</li>
             </ul>
           </div>
         </div>

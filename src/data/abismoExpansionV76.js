@@ -16,7 +16,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'El olor a azufre y hierro al rojo vivo escapa por las rendijas de una pared falsa. Tras la piedra resuena el golpeteo lento y rítmico de un martillo colosal contra un yunque manchado de hollín antiguo.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 135,
-    fameDelta: 2,
     items: [
       {
         name: 'Martillo Rúnico de Brasas',
@@ -56,7 +55,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Un vapor verdoso se filtra por debajo de unas losas sueltas, acompañado de carcajadas quebradas y el tintineo frenético de matraces hirviendo. Alguien experimenta con carne muerta al otro lado del muro.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 115,
-    fameDelta: 2,
     items: [
       {
         name: 'Elixir de Piel de Acero',
@@ -93,7 +91,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'La temperatura cae de golpe hasta congelar vuestro aliento. A través de una grieta en la mampostería se escucha un coro fúnebre que pronuncia vuestros nombres en susurros helados.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 125,
-    fameDelta: 2,
     items: [
       {
         name: 'Amuleto de Luz Espectral',
@@ -130,7 +127,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Cadenas pesadas arrastrándose sobre piedra y un bramido grave hacen vibrar el polvo del techo. Detrás de una pared disimulada con argollas oxidadas se esconde la sala de castigo de la fortaleza.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 150,
-    fameDelta: 2,
     items: [
       {
         name: 'Hacha del Verdugo',
@@ -168,7 +164,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Runas de ceniza palpitan brevemente sobre un muro aparentemente sólido y luego se apagan. El aire se llena de electricidad estática y el crujido seco de pergaminos milenarios.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 165,
-    fameDelta: 3,
     items: [
       {
         name: 'Báculo de Ceniza Arcana',
@@ -209,7 +204,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Una marca casi invisible de tres dagas cruzadas está tallada junto a un ladrillo flojo. Al otro lado se escuchan voces bajas repartiendo monedas robadas a la luz de una sola vela.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 145,
-    fameDelta: 2,
     items: [
       {
         name: 'Dagas Gemelas de Plata',
@@ -248,7 +242,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Estalactitas y fragmentos de estatuas demasiado realistas bloquean una fisura lateral. El siseo seco de escamas pesadas arrastrándose sobre piedra anuncia que algo antiguo duerme ahí dentro.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 155,
-    fameDelta: 2,
     items: [
       {
         name: 'Escudo de Escamas de Basilisco',
@@ -286,7 +279,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Un perfume dulzón a rosas marchitas y sangre vieja brota de una juntura oculta en el muro. El silencio al otro lado es tan absoluto que puedes oír el latido acelerado de tu propio pecho.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 170,
-    fameDelta: 3,
     items: [
       {
         name: 'Anillo de Sangre Carmesí',
@@ -323,7 +315,6 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       'Por una rendija del muro brilla el reflejo irresistible de montones de oro y cofres impecables. Sin embargo, ninguno tiene polvo encima y uno de los cerrojos parece parpadear lentamente.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 180,
-    fameDelta: 2,
     items: [
       {
         name: 'Bandolera de Botín Profundo',
@@ -422,7 +413,6 @@ export const ABISMO_EXTRA_TREASURES_V76 = [
         label: '🙏 Dejarlo intacto y rezar una plegaria',
         effectTag: '+1 PM',
         outcome: {
-          fameDelta: 1,
           pmDelta: 1,
           narrative: 'Respetas la reliquia sagrada; una paz serena fortalece tu espíritu.',
         },
@@ -837,7 +827,6 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
         label: '⚔️ Desenfundar armas — ¡Que lo intente!',
         effectTag: 'Invoca al Cazador Rival en el tablero',
         outcome: {
-          fameDelta: 1,
           narrative: 'El rival sonríe bajo la capucha y salta al combate.',
           boardSpawn: { kind: 'monster', type: 'assassin', monsterId: 'asesino_luna', label: 'JEFE RIVAL: Cazador de Recompensas', isBoss: true },
         },
@@ -879,7 +868,7 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
             title: 'El Alijo del Prisionero',
             narrative: 'Llegan al rincón señalado por el prisionero. Tras un ladrillo flojo brilla un estuche metálico… pero un alambre tenso cruza la abertura.',
             d20Check: { skill: 'Trampas / Agilidad', pillar: 'AGI', cd: 12 },
-            successOutcome: { goldDelta: 90, fameDelta: 1, narrative: '¡Desarmas el alambre con maestría y te llevas 90 MO!' },
+            successOutcome: { goldDelta: 90, narrative: '¡Desarmas el alambre con maestría y te llevas 90 MO!' },
             failOutcome: { pcDelta: -2, goldDelta: 30, narrative: 'El resorte te hiere el brazo, aunque logras rescatar parte del oro.' },
           },
           narrative: 'El prisionero marca una cámara en vuestro mapa y desaparece corriendo hacia la salida.',
@@ -925,7 +914,6 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
           label: '🌙 La Luna Creciente',
           correct: true,
           outcome: {
-            fameDelta: 1,
             pmDelta: 1,
             narrative: 'Los engranajes se detienen con un silbido metálico y las rejas vuelven a alzarse.',
           },
@@ -960,7 +948,6 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
         label: '❤️ Compartir vendas y aceptarlo como aliado temporal',
         effectTag: '+1 Pócima de Curación',
         outcome: {
-          fameDelta: 1,
           items: [
             {
               name: 'Pócima de Curación',
@@ -1005,7 +992,6 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
         label: '🔨 Romper el espejo de un golpe',
         effectTag: '+30 MO',
         outcome: {
-          fameDelta: 1,
           gold: 30,
           narrative: 'El espejo estalla en chispas plateadas, dejando tras de sí polvo arcano puro.',
         },
@@ -1032,7 +1018,6 @@ export const ABISMO_EXTRA_CLUES_V76 = [
     narrative:
       'Encuentras un boceto manchado de carbón clavado en la pared. Muestra exactamente dónde se separan las placas del guardián principal de esta fortaleza.',
     mechanicNote: 'El próximo ataque contra el Jefe de la misión gana +2 Dados de Combate adicionales.',
-    fameDelta: 1,
   },
   {
     id: 'cl76_secret_stash',
@@ -1122,7 +1107,6 @@ export const ABISMO_EXTRA_CLUES_V76 = [
     narrative:
       'Escuchas tras una rejilla de ventilación la contraseña que usan las patrullas para relevarse sin levantar sospechas.',
     mechanicNote: 'Puedes usar la contraseña 1 vez para evitar una emboscada o ganar Ventaja en el primer ataque de la próxima sala.',
-    fameDelta: 1,
   },
   {
     id: 'cl76_blood_trail',
@@ -1138,7 +1122,7 @@ export const ABISMO_EXTRA_CLUES_V76 = [
         {
           label: '❤️ Curar sus heridas y preguntar por el botín',
           effectTag: '+45 MO',
-          outcome: { fameDelta: 1, goldDelta: 45, narrative: 'Agradecido, te entrega parte de su oro y te desea suerte.' },
+          outcome: { goldDelta: 45, narrative: 'Agradecido, te entrega parte de su oro y te desea suerte.' },
         },
         {
           label: '🪙 Tomar la bolsa directamente y seguir',
@@ -1266,7 +1250,6 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
           correct: true,
           outcome: {
             goldDelta: 65,
-            fameDelta: 1,
             narrative: 'Las estatuas inclinan la cabeza con respeto y abren un compartimento con oro antiguo.',
           },
         },
@@ -1310,7 +1293,6 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
         label: '🔨 Profanar y destruir el altar',
         effectTag: '+30 MO',
         outcome: {
-          fameDelta: 1,
           gold: 30,
           narrative: 'La obsidiana se quiebra en mil pedazos disipando el aura maligna de la sala.',
         },
@@ -1337,7 +1319,6 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
         label: '🗡️ Afilar tu arma en la piedra rúnica',
         effectTag: '+1 Chatarra de Acero',
         outcome: {
-          fameDelta: 1,
           gold: 30,
           narrative: 'El filo de tu arma brilla con un destello azulado listo para el combate.',
         },
@@ -1466,7 +1447,6 @@ export const ABISMO_EXTRA_HALLWAYS_V76 = [
         label: '⚔️ ¡Cargar por sorpresa!',
         effectTag: 'Invoca al Patrullero Orco en el tablero',
         outcome: {
-          fameDelta: 1,
           narrative: '¡El factor sorpresa es vuestro! Coloca al Orco en el corredor.',
           boardSpawn: { kind: 'monster', type: 'orc', monsterId: 'orco', label: 'Patrullero Orco' },
         },
@@ -1502,7 +1482,6 @@ export const ABISMO_EXTRA_HALLWAYS_V76 = [
         label: '🙏 Recoger su medallón para entregarlo a su familia',
         effectTag: '+1 PM',
         outcome: {
-          fameDelta: 1,
           pmDelta: 1,
           narrative: 'Honráis al caído guardando su insignia con respeto.',
         },
@@ -1801,7 +1780,6 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
     },
     successOutcome: {
       goldDelta: 85,
-      fameDelta: 1,
       narrative: 'Retiras limpiamente una bolsa de monedas reales y un sello de oro.',
     },
     failOutcome: {
@@ -1866,6 +1844,5 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
     narrative:
       'El cofre parece casi vacío a primera vista, apenas unas pocas monedas sueltas. Sin embargo, al golpear la base de madera suena hueca.',
     goldDelta: 75,
-    fameDelta: 1,
   },
 ];

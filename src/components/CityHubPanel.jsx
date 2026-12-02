@@ -14,23 +14,20 @@ import {
   FQ_ARMORY_CATALOG,
   FQ_CITY_EVENTS,
   FQ_SCROLLS_DETAILED,
-  FQ_SPELL_SCHOOLS,
 } from '../data/fetenquestExtendedData';
-import { CRAFTING_RECIPES, MATERIALS_CATALOG, getMaterialById } from '../data/craftingSystem';
+import { CRAFTING_RECIPES, getMaterialById } from '../data/craftingSystem';
 import { MERCENARIES } from '../data/decks';
 import {
   D20_TABLETOP_RULES,
   PORTABILITY_AND_EQUIP_RULES,
-  getArmoryDndMeta,
-  getPotionDndEffect,
 } from '../data/tabletopHeroesD20';
 
-const FQ_DISTRICTS = [
-  { id: 'posada', icon: '🍺', name: 'Posada y Eventos', desc: 'Descanso, Eventos FetenQuest (30), Guardia y Mercenarios' },
-  { id: 'herreria', icon: '⚒️', name: 'Herrería y Crafteo', desc: 'Armería FetenQuest (D4–D12 / CA) y Forja D20' },
-  { id: 'alquimista', icon: '🧪', name: 'Alquimista y Botica', desc: '20 Pociones (HP D&D) y Alambique D20 + MEN' },
-  { id: 'libreria', icon: '📜', name: 'Librería y Pergaminos', desc: '20 Pergaminos Mágicos Oficiales y Escuelas' },
-  { id: 'templo', icon: '⛪', name: 'Templo y Cicatrices', desc: 'Resurrección y Tabla Oficial de Cicatrices de Batalla' },
+const CITY_DISTRICTS = [
+  { id: 'posada', icon: '🍺', name: 'Posada y Eventos', desc: 'Descanso, 30 Eventos de Ciudad, Guardia y Mercenarios' },
+  { id: 'herreria', icon: '⚒️', name: 'Herrería y Crafteo', desc: 'Armería Completa (Dados de Combate) y Forja D20' },
+  { id: 'alquimista', icon: '🧪', name: 'Alquimista y Botica', desc: '20 Pociones (PC / PM / DC) y Alambique D20 + MEN' },
+  { id: 'libreria', icon: '📜', name: 'Librería y Pergaminos', desc: '20 Pergaminos Mágicos (1 uso) y Reglas de Recuperación' },
+  { id: 'templo', icon: '⛪', name: 'Templo y Cicatrices', desc: 'Resurrección y Tabla de Cicatrices de Batalla' },
 ];
 
 export default function CityHubPanel({ showToast }) {
@@ -51,22 +48,22 @@ export default function CityHubPanel({ showToast }) {
     if (!q) return true;
     return (
       (it.name || '').toLowerCase().includes(q) ||
-      (it.material || '').toLowerCase().includes(q) ||
-      (it.notes || it.effect || '').toLowerCase().includes(q)
+      (it.cat || '').toLowerCase().includes(q) ||
+      (it.traits || it.notes || it.effect || '').toLowerCase().includes(q)
     );
   });
 
   return (
     <div className="space-y-5">
-      {/* Cabecera Oficial Ciudad FetenQuest (SIN Fama) */}
+      {/* Cabecera Ciudad (Entre Retos) */}
       <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-amber-700/50">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-black text-amber-300 flex items-center gap-2">
-              <Building2 className="w-6 h-6 text-amber-400" /> Ciudad de FetenQuest 4.1 (Entre Retos)
+              <Building2 className="w-6 h-6 text-amber-400" /> Ciudad · Fase Entre Retos
             </h2>
             <p className="text-xs text-stone-300 mt-0.5">
-              Toda la Ciudad oficial adaptada a Mesa Física (Papel y Lápiz + D&D D4–D20): Posada, Eventos, Herrería, Crafteo, Botica, 20 Pergaminos, Mercenarios y Templo.
+              Mesa Física (Dados de Combate HeroQuest + Dado D20): Posada, 30 Eventos de Ciudad, Herrería, Crafteo, Botica (20 Pociones), 20 Pergaminos, Mercenarios y Templo.
             </p>
           </div>
           <button
@@ -78,9 +75,9 @@ export default function CityHubPanel({ showToast }) {
           </button>
         </div>
 
-        {/* Navegación de los 5 Distritos Oficiales */}
+        {/* Navegación de los 5 Distritos */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-stone-800">
-          {FQ_DISTRICTS.map((d) => {
+          {CITY_DISTRICTS.map((d) => {
             const active = activeDistrict === d.id;
             return (
               <button
@@ -107,7 +104,7 @@ export default function CityHubPanel({ showToast }) {
         <div className="grimoire-panel rounded-2xl p-4 border-2 border-amber-400 bg-amber-950/30 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-              🏙️ Evento Oficial de Ciudad: {cityEventRolled.title || cityEventRolled.name || `Evento #${cityEventRolled.roll || ''}`}
+              🏙️ Evento de Ciudad: {cityEventRolled.title || cityEventRolled.name || `Evento #${cityEventRolled.roll || ''}`}
             </span>
             <button
               type="button"
@@ -128,17 +125,17 @@ export default function CityHubPanel({ showToast }) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-amber-700/40">
             <h3 className="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
-              <Beer className="w-5 h-5" /> Posada y Reglas Oficiales de Entrada (FetenQuest)
+              <Beer className="w-5 h-5" /> Posada y Reglas de Entrada a Ciudad
             </h3>
             <div className="space-y-2 text-xs text-stone-200">
               <div className="p-3 rounded-xl bg-stone-950/80 border border-stone-800">
-                <strong className="text-emerald-300">🛏️ Descanso en Posada (20 MO por héroe):</strong> Recupera TODOS tus HP y PM máximos y recarga todos los usos de habilidades y hechizos para el siguiente reto.
+                <strong className="text-emerald-300">🛏️ Descanso en Posada (20 MO por héroe):</strong> Recupera TODOS tus PC y PM máximos y recarga tus hechizos y habilidades para el siguiente reto.
               </div>
               <div className="p-3 rounded-xl bg-rose-950/35 border border-rose-800/60">
-                <strong className="text-rose-300">🩸 Vampiro (Sed de Sangre):</strong> No recupera HP durmiendo. Caza sangre humana antes de visitar locales (tira 1D6 por víctima: con 2–6 cura +1D6 HP; con 1 la guardia lo descubre y huye de la ciudad). Fuera de ciudad caza bestias (4–6 cura +1D4 HP).
+                <strong className="text-rose-300">🩸 Vampiro (Sed de Sangre):</strong> No recupera PC durmiendo. Caza sangre humana antes de visitar locales (tira 1D6 por víctima: con 2–6 cura +1 PC; con 1 la guardia lo descubre y huye de la ciudad). Fuera de ciudad caza bestias (4–6 cura +1 PC).
               </div>
               <div className="p-3 rounded-xl bg-purple-950/35 border border-purple-800/60">
-                <strong className="text-purple-300">⚔️ Caos / No-Muertos (Guardia de la Ciudad):</strong> Al entrar, tira D20 VOL o Sigilo CD 13 (o 1D6: 4+ pasa). Si falla, la guardia lo expulsa de la ciudad esta visita (el Guerrero de la Tumba puede descansar gratis en el Cementerio).
+                <strong className="text-purple-300">⚔️ Caos / No-Muertos (Guardia de la Ciudad):</strong> Al entrar, tira D20 VOL CD 13 (o 1D6: 4+ pasa). Si falla, la guardia lo expulsa de la ciudad esta visita (el Guerrero de la Tumba puede descansar gratis en el Cementerio).
               </div>
               <div className="p-3 rounded-xl bg-amber-950/35 border border-amber-800/60">
                 <strong className="text-amber-300">🪓 Matador (Juramento):</strong> Debe gastar 20 MO extra en alcohol y tatuajes al entrar en la Ciudad.
@@ -170,10 +167,9 @@ export default function CityHubPanel({ showToast }) {
         </div>
       )}
 
-      {/* ==================== 2. HERRERÍA, ARMERÍA D&D Y CRAFTEO ==================== */}
+      {/* ==================== 2. HERRERÍA, ARMERÍA Y CRAFTEO D20 ==================== */}
       {activeDistrict === 'herreria' && (
         <div className="space-y-5">
-          {/* Crafteo de Armas, Armaduras y Accesorios */}
           <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-amber-700/50">
             <div className="border-b border-stone-800 pb-2">
               <h3 className="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
@@ -200,11 +196,10 @@ export default function CityHubPanel({ showToast }) {
             </div>
           </div>
 
-          {/* Armería Completa FetenQuest 4.1 (64 piezas) con Dados D4–D12 y CA */}
           <div className="grimoire-panel rounded-2xl p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-lg font-bold text-amber-300">
-                ⚔️ Armería Oficial FetenQuest ({filteredArmory.length} objetos · D4–D12 y CA)
+                ⚔️ Armería Completa ({filteredArmory.length} objetos · Dados de Combate HeroQuest)
               </h3>
               <input
                 type="text"
@@ -216,30 +211,27 @@ export default function CityHubPanel({ showToast }) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[460px] overflow-y-auto pr-1">
-              {filteredArmory.map((it, idx) => {
-                const dnd = getArmoryDndMeta(it);
-                return (
-                  <div key={idx} className="p-2.5 rounded-xl bg-stone-900/80 border border-stone-800 flex items-start justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <strong className="text-stone-100">{it.name}</strong>
-                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60">
-                          {dnd.tag}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-amber-300/90 mt-0.5">
-                        {dnd.dndRule} {it.hands ? `· ${it.hands}` : ''}
-                      </div>
-                      <div className="text-[11px] text-stone-400 leading-snug mt-0.5">
-                        {it.notes || it.effect || it.special || ''}
-                      </div>
+              {filteredArmory.map((it, idx) => (
+                <div key={idx} className="p-2.5 rounded-xl bg-stone-900/80 border border-stone-800 flex items-start justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <strong className="text-stone-100">{it.name}</strong>
+                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60">
+                        {it.dc || it.cat || 'Equipo'}
+                      </span>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-600/20 border border-amber-500/60 text-amber-200 font-bold whitespace-nowrap shrink-0">
-                      {it.price || it.gold || '—'} MO
-                    </span>
+                    <div className="text-[10px] text-amber-300/90 mt-0.5">
+                      {it.cat} {it.hands ? `· ${it.hands}` : ''}
+                    </div>
+                    <div className="text-[11px] text-stone-400 leading-snug mt-0.5">
+                      {it.traits || it.notes || it.effect || ''}
+                    </div>
                   </div>
-                );
-              })}
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-600/20 border border-amber-500/60 text-amber-200 font-bold whitespace-nowrap shrink-0">
+                    {it.price || it.gold || '—'} MO
+                  </span>
+                </div>
+              ))}
             </div>
 
             <div className="pt-2 border-t border-stone-800 space-y-1 text-[11px] text-stone-300">
@@ -285,7 +277,7 @@ export default function CityHubPanel({ showToast }) {
 
           <div className="grimoire-panel rounded-2xl p-5 space-y-3">
             <h3 className="font-display text-lg font-bold text-emerald-300">
-              🧪 Botica Oficial de FetenQuest (20 Pociones adaptadas a HP D&D)
+              🧪 Botica · 20 Pociones (PC / PM / Dados de Combate)
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
               {(FQ_POTIONS_TABLE || []).map((pot, idx) => (
@@ -294,7 +286,7 @@ export default function CityHubPanel({ showToast }) {
                     <strong className="text-emerald-200">{idx + 1}. {pot.name}</strong>
                     <span className="text-[10px] font-bold text-amber-300 shrink-0">{pot.price || 150} MO</span>
                   </div>
-                  <p className="text-[11px] text-stone-300 leading-snug">{getPotionDndEffect(pot)}</p>
+                  <p className="text-[11px] text-stone-300 leading-snug">{pot.effect || pot.text}</p>
                 </div>
               ))}
             </div>
@@ -307,7 +299,7 @@ export default function CityHubPanel({ showToast }) {
         <div className="grimoire-panel rounded-2xl p-5 space-y-4 border-purple-700/50">
           <div className="border-b border-stone-800 pb-2">
             <h3 className="font-display text-lg font-bold text-purple-300 flex items-center gap-2">
-              <ScrollText className="w-5 h-5" /> Librería Arcana · 20 Pergaminos Mágicos Oficiales (FetenQuest 4.1)
+              <ScrollText className="w-5 h-5" /> Librería Arcana · 20 Pergaminos Mágicos (1 Solo Uso)
             </h3>
             <p className="text-xs text-stone-300 mt-0.5">
               <strong>Pergaminos:</strong> son de 1 solo uso (al lanzarlos se consumen y se descartan). <strong>Hechizos / Runas / Habilidades:</strong> se recuperan entre misiones; en plena misión solo con Pócima de Recuerdo o Pócima de Sabiduría Ancestral (máx. 1/misión).
@@ -332,10 +324,10 @@ export default function CityHubPanel({ showToast }) {
         <div className="grimoire-panel rounded-2xl p-5 space-y-4 border-sky-700/50">
           <div className="border-b border-stone-800 pb-2">
             <h3 className="font-display text-lg font-bold text-sky-300 flex items-center gap-2">
-              <Sparkles className="w-5 h-5" /> Templo de Sigmar · Resurrección y Cicatrices de Batalla
+              <Sparkles className="w-5 h-5" /> Templo · Resurrección y Cicatrices de Batalla
             </h3>
             <p className="text-xs text-stone-300 mt-0.5">
-              Resucitar a un héroe caído (o curar maldiciones/enfermedades graves) cuesta <strong>200 MO</strong>. Si un héroe cayó en combate y sobrevivió, tira en la tabla oficial de Cicatrices de Batalla:
+              Resucitar a un héroe caído (o curar maldiciones/enfermedades graves) cuesta <strong>200 MO</strong>. Si un héroe cayó en combate y sobrevivió, tira en la tabla de Cicatrices de Batalla:
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

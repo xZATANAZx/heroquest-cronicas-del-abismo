@@ -491,7 +491,6 @@ export const TRAVEL_ENCOUNTERS = [
           goldPerHero: -15,
           pcDelta: 2,
           pmDelta: 2,
-          fameDelta: 1,
         },
       },
       {

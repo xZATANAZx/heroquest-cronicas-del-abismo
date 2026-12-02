@@ -254,7 +254,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     id: 'ev7_altar', type: 'Evento', icon: '🕯️', title: 'Altar de la Llama Plateada',
     d20Check: { skill: 'Arcano / Investigación', pillar: 'MEN', cd: 12 },
     narrative: 'Un brasero antiguo arde con fuego frío sin consumir madera. Si descifras la inscripción sagrada puedes recibir su bendición.',
-    successOutcome: { pcDelta: 2, pmDelta: 1, fameDelta: 1, narrative: 'La llama fría sana tus heridas: recuperas +2 PC, +1 PM y ganas +30 MO.' },
+    successOutcome: { pcDelta: 2, pmDelta: 1, narrative: 'La llama fría sana tus heridas: recuperas +2 PC, +1 PM y ganas +30 MO.' },
     failOutcome: { pcDelta: -1, narrative: 'Pronuncias mal la runa y una chispa te quema las manos (−1 PC).' },
   },
   {
@@ -329,7 +329,6 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     narrative: 'Un olor nauseabundo a carne podrida y humedad brota desde unas grietas disimuladas en la mampostería. Al otro lado del muro se oyen gruñidos lentos y el crujir de huesos partidos.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 140,
-    fameDelta: 2,
     items: [{
       name: 'Sangre de Troll Purificada',
       type: 'Poción Épica (Consumible · 1 uso)',
@@ -358,7 +357,6 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     narrative: 'Escarcha azulada bordea el contorno casi invisible de una losa sellada en el muro. Tras la piedra resuena el roce metálico de hojas antiguas despertando en la oscuridad.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 120,
-    fameDelta: 2,
     items: [{
       name: 'Espada Tumularia de Escarcha',
       type: 'Arma · Espada Larga (1 Mano)',
@@ -391,7 +389,6 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     narrative: 'Hilos de seda gruesa como cuerdas salen por las junturas de una pared falsa. Un chasquido múltiple de mandíbulas y patas quitinosas resuena en la penumbra al otro lado.',
     mechanicNote: 'Guarida Opcional (Máx. 1 por misión). Elige una sala oscura o vacía sin puertas para instalarla.',
     goldDelta: 110,
-    fameDelta: 1,
     items: [{
       name: 'Capa de Seda Arácnida',
       type: 'Armadura Ligera · Capa (No Metálica)',
@@ -428,7 +425,7 @@ export const ABISMO_HALLWAY_EVENTS_V7 = [
     id: 'hw_patrol', icon: '👣', title: 'Patrulla en el Pasillo',
     d20Check: { skill: 'Sigilo', pillar: 'AGI', cd: 13 },
     narrative: 'Antorchas y pasos pesados se acercan doblando la esquina del pasillo. Tira Sigilo para esconderte o sorprenderlos.',
-    successOutcome: { fameDelta: 1, narrative: '¡Emboscada perfecta! Sorprenden a la patrulla (atacan primero con +1 DC en la 1ª ronda).' },
+    successOutcome: { narrative: '¡Emboscada perfecta! Sorprenden a la patrulla (atacan primero con +1 DC en la 1ª ronda).' },
     failOutcome: { pcDelta: -1, narrative: '¡Los descubren! Una flecha roza al grupo (−1 PC) y el DM coloca la patrulla en el pasillo.' },
     boardSpawn: { kind: 'monster', type: 'goblin', label: 'Explorador de Patrulla' },
   },
@@ -501,7 +498,6 @@ export const ABISMO_CLUE_EVENTS_V7 = [
     d20Check: { skill: 'Investigación / Arcano', pillar: 'MEN', cd: 13 },
     narrative: 'Unas notas talladas en la pared describen una grieta en la armadura del jefe final de esta misión. Haz una prueba de Mente (CD 13) para descifrarlas.',
     successOutcome: {
-      fameDelta: 1,
       statusAdded: { id: 'punto_debil', label: 'Debilidad del Jefe (+1 DC)', desc: '+1 DC al atacar al jefe de esta misión.', duration: 99 },
       narrative: '¡Descifras el punto débil! Ganas +1 DC contra el jefe de esta misión.',
     },
@@ -531,14 +527,13 @@ export const ABISMO_EPIC_TWISTS_V7 = [
     defaultAllHeroes: true,
     pcDelta: 2,
     pmDelta: 1,
-    fameDelta: 1,
   },
   {
     id: 'tw_portal', icon: '🌀', title: '¡Brecha del Caos Abierta!',
     d20Check: { skill: 'Arcano / Voluntad', pillar: 'MEN', cd: 15 },
     narrative: 'Un portal púrpura se rasga en medio de la cámara con un estruendo helado. Una silueta acorazada comienza a cruzar desde el abismo mientras la energía disforme azota vuestros rostros.',
     mechanicNote: 'Si superan la prueba, sellan la brecha antes de que cruce el enemigo. Si fallan, sufren −1 PM e invocan al Guerrero del Terror en el tablero.',
-    successOutcome: { goldDelta: 90, fameDelta: 2, narrative: '¡Sellas la brecha disforme antes de que cruce el enemigo!' },
+    successOutcome: { goldDelta: 90, narrative: '¡Sellas la brecha disforme antes de que cruce el enemigo!' },
     failOutcome: {
       pmDelta: -1,
       narrative: 'La brecha escupe energía oscura mientras el Guerrero del Terror cruza al tablero.',
@@ -550,7 +545,7 @@ export const ABISMO_EPIC_TWISTS_V7 = [
     d20Check: { skill: 'Persuasión / Intimidación', pillar: 'SUE', cd: 14 },
     narrative: 'Un mercenario rival surge de las sombras intentando adelantarse al tesoro. Os apunta con su acero esperando a ver si cedéis o lográis imponer vuestra autoridad.',
     mechanicNote: 'Si superan la prueba, el rival se retira dejando su botín. Si fallan, roba 20 MO y entra en combate en el tablero.',
-    successOutcome: { goldDelta: 75, fameDelta: 1, narrative: 'El rival retrocede intimidado dejando caer su bolsa de monedas.' },
+    successOutcome: { goldDelta: 75, narrative: 'El rival retrocede intimidado dejando caer su bolsa de monedas.' },
     failOutcome: {
       goldDelta: -20,
       narrative: 'El cazador rival arrebata monedas en el caos y salta al combate.',
@@ -589,7 +584,7 @@ const PROC_HALLWAY_SEEDS = [
     title: 'Telaraña de Hilo Metálico',
     d20Check: { skill: 'Agilidad / Sigilo', pillar: 'AGI', cd: 13 },
     narrative: 'Unos hilos tensos cruzan el pasillo conectados a campanillas oxidadas que alertarían a los monstruos cercanos.',
-    successOutcome: { fameDelta: 1, narrative: 'Cortas los hilos en silencio absoluto sin alertar a nadie (+30 MO).' },
+    successOutcome: { narrative: 'Cortas los hilos en silencio absoluto sin alertar a nadie (+30 MO).' },
     failOutcome: { narrative: 'Las campanillas suenan con estrépito atrayendo a un explorador enemigo al pasillo.' },
     boardSpawn: { kind: 'monster', type: 'goblin', label: 'Goblin Alertado' },
   },
@@ -722,7 +717,6 @@ const PROC_TWIST_SEEDS = [
       title: 'Nicho Secreto Abierto',
       narrative: 'Dentro del nicho recién abierto reluce un cofre con 70 MO y un Amuleto protector.',
       goldDelta: 70,
-      fameDelta: 1,
     },
   },
   {

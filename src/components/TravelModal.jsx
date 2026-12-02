@@ -202,16 +202,6 @@ export default function TravelModal({
                   {resolved.outcome.pmDelta > 0 ? `+${resolved.outcome.pmDelta}` : resolved.outcome.pmDelta} PM
                 </span>
               ) : null}
-              {resolved.outcome.fameDelta ? (
-                <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-sky-500/40 text-sky-200 font-bold">
-                  +{resolved.outcome.fameDelta} ⭐ Fama
-                </span>
-              ) : null}
-              {resolved.outcome.repDelta ? (
-                <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-emerald-500/40 text-emerald-200 font-bold">
-                  +{resolved.outcome.repDelta} 🏅 Reputación
-                </span>
-              ) : null}
               {resolved.outcome.materialId ? (() => {
                 const m = getMaterialById(resolved.outcome.materialId);
                 return (

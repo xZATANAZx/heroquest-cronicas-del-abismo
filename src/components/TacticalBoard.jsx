@@ -837,7 +837,7 @@ export default function TacticalBoard({
         sourceLabel: 'Misión Secundaria de NPC en Tablero',
         d20Check: { skill: 'Percepción / Investigación', pillar: 'MEN', cd: 13 },
         narrative: 'Un erudito herido escondido tras un pilar te pide recuperar su relicario sellado antes de que los esbirros lo destruyan. Prueba de Mente (CD 13) para hallar el compartimento oculto.',
-        successOutcome: { goldDelta: 65, fameDelta: 1, narrative: '¡Recuperas el relicario intacto! El erudito te entrega 65 MO y +1 Fama.' },
+        successOutcome: { goldDelta: 65, narrative: '¡Recuperas el relicario intacto! El erudito te entrega 65 MO.' },
         failOutcome: { pcDelta: -1, narrative: 'Al forzar el compartimento se dispara un sello arcano (−1 PC).' },
       },
       {
@@ -3602,24 +3602,24 @@ export default function TacticalBoard({
               </div>
 
               <div className="grid grid-cols-5 gap-1.5 text-center text-xs">
-                <div className="p-1.5 rounded-lg bg-amber-950/60 border border-amber-800/60">
-                  <div className="text-[9px] text-stone-400">CA</div>
-                  <div className="font-black text-amber-200">{selectedMonsterObj.scaled.dndAC ?? (10 + selectedMonsterObj.scaled.scaledDef)}</div>
-                </div>
                 <div className="p-1.5 rounded-lg bg-red-950/60 border border-red-800/60">
                   <div className="text-[9px] text-stone-400">ATQ</div>
-                  <div className="font-black text-red-300">+{selectedMonsterObj.scaled.dndAtkBonus ?? (2 + selectedMonsterObj.scaled.scaledAt)}</div>
+                  <div className="font-black text-red-300">{selectedMonsterObj.scaled.scaledAt} DC</div>
                 </div>
-                <div className="p-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60">
-                  <div className="text-[9px] text-stone-400">DAÑO</div>
-                  <div className="font-black text-rose-200 text-[11px]">{selectedMonsterObj.scaled.dndDmgDice || '1D6+2'}</div>
+                <div className="p-1.5 rounded-lg bg-amber-950/60 border border-amber-800/60">
+                  <div className="text-[9px] text-stone-400">DEF</div>
+                  <div className="font-black text-amber-200">{selectedMonsterObj.scaled.scaledDef} DC</div>
                 </div>
                 <div className="p-1.5 rounded-lg bg-stone-900 border border-stone-700">
                   <div className="text-[9px] text-stone-400">MOV</div>
                   <div className="font-black text-stone-100">{selectedMonsterObj.scaled.mov}</div>
                 </div>
+                <div className="p-1.5 rounded-lg bg-cyan-950/50 border border-cyan-800/50">
+                  <div className="text-[9px] text-stone-400">PM</div>
+                  <div className="font-black text-cyan-300">{selectedMonsterObj.scaled.pm}</div>
+                </div>
                 <div className="p-1.5 rounded-lg bg-emerald-950/50 border border-emerald-700/60">
-                  <div className="text-[9px] text-stone-400">HP</div>
+                  <div className="text-[9px] text-stone-400">PC</div>
                   <div className="font-black text-white">
                     {selectedMonsterObj.currentPC}/{selectedMonsterObj.scaled.scaledPC}
                   </div>
@@ -3798,15 +3798,7 @@ export default function TacticalBoard({
                   }
                   className="flex-1 py-2 rounded-xl bg-red-950 hover:bg-red-900 border border-red-700 text-red-200 font-black text-xs cursor-pointer"
                 >
-                  -2 HP
-                </button>
-                <button
-                  onClick={() =>
-                    adjustQuickHP(selectedMonsterObj.key, selectedMonsterObj.scaled.scaledPC, -5)
-                  }
-                  className="flex-1 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-600 text-rose-100 font-black text-xs cursor-pointer"
-                >
-                  -5 HP
+                  -2 PC
                 </button>
                 <button
                   onClick={() =>
@@ -5346,65 +5338,14 @@ export default function TacticalBoard({
                 </div>
               )}
 
-              {/* Estado de Entrega Automática o Selector para Mandar Botín/Oro/Material al Celular */}
-              {roomDiscovery.alreadyDeliveredTo && (
-                <div className="p-3.5 rounded-2xl bg-emerald-900/50 border border-emerald-400/70 text-sm font-bold text-emerald-100 text-center">
-                  ✅ Enviado automáticamente a la mochila de {roomDiscovery.alreadyDeliveredTo}.
+              {/* Recordatorio de Mesa Física para Botín/Oro/Material */}
+              {(roomDiscovery.rewardLoot ||
+                roomDiscovery.rewardGold > 0 ||
+                (roomDiscovery.materialId && roomDiscovery.materialQty > 0)) && (
+                <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/50 text-xs font-bold text-emerald-200 text-center">
+                  ✏️ Anota el oro, objeto o material obtenido en tu hoja de personaje.
                 </div>
               )}
-
-              {!roomDiscovery.alreadyDeliveredTo &&
-                (roomDiscovery.rewardLoot ||
-                  roomDiscovery.rewardGold > 0 ||
-                  (roomDiscovery.materialId && roomDiscovery.materialQty > 0)) &&
-                onSendLootToHero && (
-                  <div className="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/60 space-y-3">
-                    <div className="text-xs font-black uppercase tracking-wider text-emerald-300">
-                      🎁 Entregar Botín al Celular del Héroe
-                    </div>
-                    {heroes.length === 0 ? (
-                      <p className="text-xs text-amber-300">
-                        Crea al menos un héroe en la pestaña Héroes para enviarle este botín.
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <select
-                          value={effectiveHeroId}
-                          onChange={(e) => setTargetHeroId(e.target.value)}
-                          className="flex-1 min-w-[180px] px-3 py-2.5 rounded-xl bg-slate-950 border border-emerald-600 text-sm text-white font-bold"
-                        >
-                          {heroes.map((h) => (
-                            <option key={h.id} value={h.id}>
-                              {h.name} ({h.className})
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          onClick={() => {
-                            if (roomDiscovery.rewardLoot || roomDiscovery.rewardGold) {
-                              onSendLootToHero(
-                                effectiveHeroId,
-                                roomDiscovery.rewardLoot,
-                                roomDiscovery.rewardGold
-                              );
-                            }
-                            if (roomDiscovery.materialId && roomDiscovery.materialQty > 0 && onSendMaterialToHero) {
-                              onSendMaterialToHero(
-                                effectiveHeroId,
-                                roomDiscovery.materialId,
-                                roomDiscovery.materialQty
-                              );
-                            }
-                            setRoomDiscovery(null);
-                          }}
-                          className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm flex items-center gap-2 cursor-pointer shadow-lg"
-                        >
-                          <Gift className="w-4 h-4" /> Mandar a Inventario
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
 
               {/* Pie con Acciones Rápidas (Volver a tirar o Cerrar) */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/10">
@@ -5441,7 +5382,7 @@ export default function TacticalBoard({
         );
       })()}
 
-      {/* ==================== MODAL TIRADA D20 ESTILO D&D (EN EL TABLERO 2D) ==================== */}
+      {/* ==================== MODAL TIRADA D20 (EN EL TABLERO 2D) ==================== */}
       {d20ModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
@@ -5453,7 +5394,7 @@ export default function TacticalBoard({
           >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-display text-xl font-black text-indigo-200 flex items-center gap-2">
-                <Dices className="w-5 h-5 text-indigo-400" /> Tirada de Habilidad D20 (Estilo D&D)
+                <Dices className="w-5 h-5 text-indigo-400" /> Tirada de Habilidad D20
               </h3>
               <button
                 type="button"
@@ -5588,7 +5529,6 @@ export default function TacticalBoard({
           if (o.goldDelta) parts.push(`${o.goldDelta > 0 ? '+' : ''}${o.goldDelta} MO`);
           if (o.pcDelta) parts.push(`${o.pcDelta > 0 ? '+' : ''}${o.pcDelta} PC`);
           if (o.pmDelta) parts.push(`${o.pmDelta > 0 ? '+' : ''}${o.pmDelta} PM`);
-          if (o.fameDelta) parts.push(`+${o.fameDelta} Fama`);
           if (o.items?.length) parts.push(...o.items.map((it) => `🎁 ${it.name}`));
           if (o.materials?.length) parts.push(...o.materials.map((m) => `🎒 +${m.qty} Material`));
           if (o.statusAdded) parts.push(`⚡ ${o.statusAdded.label}`);
@@ -5775,22 +5715,10 @@ export default function TacticalBoard({
                 </div>
               ) : null}
 
-              {/* Selector de Héroe (SOLO si hay algo real que entregar/quitar) */}
-              {heroes.length > 0 && anyPayload && !v7EventModal.defaultAllHeroes && (
-                <div className="flex flex-wrap items-center gap-2 text-xs bg-slate-900/70 p-2.5 rounded-xl border border-slate-800">
-                  <span className="font-bold text-slate-300">🎯 Héroe:</span>
-                  <select
-                    value={v7HeroTarget}
-                    onChange={(e) => setV7HeroTarget(e.target.value)}
-                    className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-500/50 text-amber-200 font-bold"
-                  >
-                    {heroes.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.name} ({h.className})
-                      </option>
-                    ))}
-                    <option value="ALL">Todo el Grupo</option>
-                  </select>
+              {/* Nota de Mesa Física (Sin selector de héroe digital) */}
+              {anyPayload && (
+                <div className="text-[11px] font-bold text-emerald-300/90 bg-emerald-950/30 px-3 py-2 rounded-xl border border-emerald-700/40 text-center">
+                  ✏️ Anota el oro, daño, objetos o materiales directamente en la hoja de personaje del héroe.
                 </div>
               )}
 
@@ -5945,9 +5873,9 @@ export default function TacticalBoard({
                     className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm cursor-pointer shadow"
                   >
                     {v7EventModal.boardSpawn && !v7EventModal.lairSetup
-                      ? `${v7EventModal.boardSpawn.kind === 'monster' ? '👹' : '📍'} ${anyPayload ? 'Aplicar y Colocar' : 'Colocar en Tablero'}: ${v7EventModal.boardSpawn.label}`
+                      ? `${v7EventModal.boardSpawn.kind === 'monster' ? '👹' : '📍'} Colocar en Tablero: ${v7EventModal.boardSpawn.label}`
                       : anyPayload || v7EventModal.spawnMapObjective || v7EventModal.nextBonus
-                        ? '✓ Aplicar'
+                        ? '✓ Anotado · Cerrar'
                         : '✓ Cerrar'}
                   </button>
                 )}

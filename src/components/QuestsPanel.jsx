@@ -586,7 +586,7 @@ export default function QuestsPanel({
                     <div>
                       <div className="font-bold text-emerald-300 uppercase">Recompensa al Completar</div>
                       <div className="text-stone-200 mt-0.5">
-                        <strong>+{selectedProcQuest.rewards.xp} XP</strong> · <strong>+{selectedProcQuest.rewards.gold} MO</strong> · +{selectedProcQuest.rewards.fame} Fama · +{selectedProcQuest.rewards.reputation} Reputación
+                        <strong>+{selectedProcQuest.rewards.gold} MO</strong> · <strong>+1 Reto Completado</strong> (para Rangos)
                       </div>
                     </div>
                     <button
@@ -841,21 +841,9 @@ export default function QuestsPanel({
                       <Award className="w-4 h-4" /> Recompensa de Misión
                     </div>
                     <div className="text-slate-200 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm">
-                      <strong className="text-amber-300">+{activeQuest.rewards.xp} XP</strong>
-                      <span>·</span>
                       <strong className="text-amber-300">+{activeQuest.rewards.gold} MO</strong>
-                      {activeQuest.rewards.fame ? (
-                        <>
-                          <span>·</span>
-                          <strong className="text-sky-300">+{activeQuest.rewards.fame} ⭐ Fama</strong>
-                        </>
-                      ) : null}
-                      {activeQuest.rewards.reputation ? (
-                        <>
-                          <span>·</span>
-                          <strong className="text-emerald-300">+{activeQuest.rewards.reputation} 🏅 Reputación</strong>
-                        </>
-                      ) : null}
+                      <span>·</span>
+                      <strong className="text-emerald-300">+1 Reto Completado</strong>
                     </div>
                     <div className="text-xs text-slate-300">{activeQuest.rewards.loot}</div>
                   </div>

@@ -161,7 +161,7 @@ export const SIDE_OBJECTIVES = [
   {
     title: 'Rescatar al Explorador Perdido',
     desc: 'Encuentra al NPC oculto en una sala lateral y dale 1 Poción o escolta segura.',
-    reward: '+1 Ficha de Reputación y +1 Fama',
+    reward: '+50 MO y +1 Material de Crafteo',
   },
   {
     title: 'Recolectar 3 Materiales Raros',

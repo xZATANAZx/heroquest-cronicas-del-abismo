@@ -3,13 +3,10 @@ import { Printer, Search, Users, FileText, BookOpen, Sparkles } from 'lucide-rea
 import {
   D20_STATS_META,
   D20_TABLETOP_RULES,
-  POLYHEDRAL_DICE_GUIDE,
   PORTABILITY_AND_EQUIP_RULES,
   SPELL_AND_ABILITY_USAGE_RULES,
   formatModSigned,
   getAllTabletopHeroes,
-  getArmoryDndMeta,
-  getPotionDndEffect,
 } from '../data/tabletopHeroesD20';
 import { FQ_POTIONS_TABLE, FQ_CHAOS_SPELLS_D20 } from '../data/fetenquestData';
 import {
@@ -62,7 +59,7 @@ export default function TabletopPrintStudio() {
             box-shadow: none !important;
             border: 1.5px solid #1f2937 !important;
             margin: 0 auto !important;
-            padding: 13mm !important;
+            padding: 12mm !important;
             width: 100% !important;
             max-width: none !important;
             page-break-after: always;
@@ -82,10 +79,10 @@ export default function TabletopPrintStudio() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-black text-amber-300 flex items-center gap-2">
-              🎲 Mesa Física · HeroQuest × D&D (D4–D20) + FetenQuest 4.1
+              🎲 Mesa Física · HeroQuest + Dado D20 (Papel y Lápiz)
             </h2>
             <p className="text-xs text-stone-300 mt-0.5">
-              25 Héroes oficiales con Rangos por Retos, Características D20, HP/CA D&D, todos los dados (D4–D20), Pergaminos, Trampas, Portabilidad, Crafteo y Hojas Imprimibles de 2 páginas.
+              25 Héroes con Dados de Combate HeroQuest (ATQ, DEF, PC, PM), Características D20, Rangos por Retos, Crafteo, Pergaminos, Trampas y Hojas Imprimibles de 2 páginas.
             </p>
           </div>
           <button
@@ -102,7 +99,7 @@ export default function TabletopPrintStudio() {
 
         <div className="flex flex-wrap gap-2 pt-2 border-t border-stone-800">
           {[
-            { id: 'gallery', icon: Users, label: '1. Presentar Héroes (25 FetenQuest + D&D)' },
+            { id: 'gallery', icon: Users, label: '1. Presentar Héroes (25 Clases)' },
             { id: 'sheet', icon: FileText, label: '2. Hoja de Personaje Imprimible (2 Págs.)' },
             { id: 'catalogs', icon: BookOpen, label: '3. Catálogos (Crafteo, Armería, Pociones, Pergaminos, Magia, Trampas)' },
           ].map((t) => {
@@ -131,20 +128,25 @@ export default function TabletopPrintStudio() {
       {/* ================================================================== */}
       {subTab === 'gallery' && (
         <div className="no-print space-y-4">
-          {/* Guía visual de todos los dados D4–D20 */}
-          <div className="grimoire-panel rounded-2xl p-4 border-indigo-700/50 bg-indigo-950/20 space-y-2.5">
-            <div className="text-xs font-black uppercase tracking-wider text-indigo-300">
-              🎲 Uso de TODOS los Dados de D&D (D4 · D6 · D8 · D10 · D12 · D20) en tu Mesa
+          {/* Guía rápida de dados: HeroQuest + D20 */}
+          <div className="grimoire-panel rounded-2xl p-4 border-indigo-700/50 bg-indigo-950/20 grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+            <div className="p-2.5 rounded-xl bg-stone-950/85 border border-stone-800">
+              <div className="font-black text-amber-300">⚔️ Dados de Combate (HeroQuest)</div>
+              <div className="text-stone-300 leading-snug mt-0.5">
+                Todo el combate usa <strong>ATQ DC</strong> (Calaveras) y <strong>DEF DC</strong> (Escudos), descontando <strong>Puntos de Cuerpo (PC)</strong> y <strong>Puntos de Mente (PM)</strong>.
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {POLYHEDRAL_DICE_GUIDE.map((d) => (
-                <div key={d.die} className="p-2.5 rounded-xl bg-stone-950/85 border border-stone-800 text-[11px]">
-                  <div className="font-black text-amber-300">
-                    🎲 {d.die} — {d.title}
-                  </div>
-                  <div className="text-stone-300 leading-snug mt-0.5">{d.desc}</div>
-                </div>
-              ))}
+            <div className="p-2.5 rounded-xl bg-stone-950/85 border border-stone-800">
+              <div className="font-black text-indigo-300">🎲 Dado D20 (Pruebas, Trampas y Crafteo)</div>
+              <div className="text-stone-300 leading-snug mt-0.5">
+                Tira <strong>1D20 + FUE / AGI / MEN / VOL</strong> vs CD (10 Fácil · 15 Normal · 20 Difícil). <strong>20</strong> = Crítico · <strong>1</strong> = Pifia.
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-stone-950/85 border border-stone-800">
+              <div className="font-black text-cyan-300">🌬️ 2D6 (Movimiento y Vientos de la Magia)</div>
+              <div className="text-stone-300 leading-snug mt-0.5">
+                Movimiento clásico con <strong>2D6</strong> y Vientos de la Magia con <strong>2D6 − piezas de Metal Pesado</strong>.
+              </div>
             </div>
           </div>
 
@@ -182,9 +184,10 @@ export default function TabletopPrintStudio() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2 mt-1 text-[10px] text-stone-400 font-mono flex-wrap">
-                        <span className="text-emerald-300">❤️{h.dndHP}HP</span>
-                        <span className="text-amber-300">🛡️CA{h.dndAC}</span>
-                        <span className="text-cyan-300">💧{h.mind}PM</span>
+                        <span className="text-red-300">⚔️{h.at}</span>
+                        <span className="text-amber-300">🛡️{h.def}</span>
+                        <span className="text-emerald-300">❤️{h.pc}PC</span>
+                        <span className="text-cyan-300">🧠{h.pm}PM</span>
                         <span className="text-indigo-300">
                           FUE{formatModSigned(h.d20Stats.FUE)} AGI{formatModSigned(h.d20Stats.AGI)} MEN{formatModSigned(h.d20Stats.MEN)} VOL{formatModSigned(h.d20Stats.VOL)}
                         </span>
@@ -201,7 +204,7 @@ export default function TabletopPrintStudio() {
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-800 pb-3">
                   <div>
                     <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-950 border border-amber-600/60 text-amber-300">
-                      {selectedHero.role} · FetenQuest 4.1 + D&D
+                      {selectedHero.role}
                     </span>
                     <h3 className="font-display text-2xl font-black text-white mt-1.5">
                       {selectedHero.name}
@@ -234,14 +237,14 @@ export default function TabletopPrintStudio() {
                   </div>
                 </div>
 
-                {/* Stats Base D&D + HQ */}
+                {/* Stats Base HeroQuest (ATQ / DEF / PC / PM / MOV) */}
                 <div className="grid grid-cols-5 gap-2 text-center">
                   {[
-                    { lbl: 'HP D&D', val: `${selectedHero.dndHP} HP`, cls: 'text-emerald-300 border-emerald-900/60 bg-emerald-950/25' },
-                    { lbl: 'CLASE ARM. (CA)', val: `CA ${selectedHero.dndAC}`, cls: 'text-amber-200 border-amber-900/60 bg-amber-950/25' },
-                    { lbl: 'DADO GOLPE', val: selectedHero.hitDie, cls: 'text-red-300 border-red-900/60 bg-red-950/25' },
-                    { lbl: 'MENTE (PM)', val: `${selectedHero.mind} PM`, cls: 'text-cyan-300 border-cyan-900/60 bg-cyan-950/25' },
-                    { lbl: 'MOVIMIENTO', val: '6 cas. / 2D6', cls: 'text-sky-200 border-sky-900/60 bg-sky-950/25' },
+                    { lbl: 'ATAQUE (DC)', val: `${selectedHero.at} DC`, cls: 'text-red-300 border-red-900/60 bg-red-950/25' },
+                    { lbl: 'DEFENSA (DC)', val: `${selectedHero.def} DC`, cls: 'text-amber-200 border-amber-900/60 bg-amber-950/25' },
+                    { lbl: 'CUERPO (PC)', val: `${selectedHero.pc} PC`, cls: 'text-emerald-300 border-emerald-900/60 bg-emerald-950/25' },
+                    { lbl: 'MENTE (PM)', val: `${selectedHero.pm} PM`, cls: 'text-cyan-300 border-cyan-900/60 bg-cyan-950/25' },
+                    { lbl: 'MOVIMIENTO', val: '2D6', cls: 'text-sky-200 border-sky-900/60 bg-sky-950/25' },
                   ].map((s) => (
                     <div key={s.lbl} className={`p-2.5 rounded-xl border ${s.cls}`}>
                       <div className="text-[9px] font-bold text-stone-400 uppercase">{s.lbl}</div>
@@ -253,7 +256,7 @@ export default function TabletopPrintStudio() {
                 {/* 4 Características D20 */}
                 <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-700/50 space-y-2.5">
                   <div className="text-xs font-black uppercase tracking-wider text-indigo-300">
-                    🎲 Características D20 (Modificador para Ataque, Pruebas, Trampas y Crafteo)
+                    🎲 Características D20 (Pruebas, Trampas, Acertijos, Crafteo y Salvaciones)
                   </div>
                   <div className="grid grid-cols-4 gap-2 text-center">
                     {D20_STATS_META.map((st) => (
@@ -277,7 +280,7 @@ export default function TabletopPrintStudio() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     {selectedHero.startingGear && (
                       <div className="p-3 rounded-xl bg-stone-950/80 border border-stone-800">
-                        <div className="text-[10px] font-black uppercase text-emerald-300">🎒 Equipo Inicial Oficial</div>
+                        <div className="text-[10px] font-black uppercase text-emerald-300">🎒 Equipo Inicial</div>
                         <p className="text-stone-200 mt-1 leading-snug">{selectedHero.startingGear}</p>
                       </div>
                     )}
@@ -290,10 +293,10 @@ export default function TabletopPrintStudio() {
                   </div>
                 )}
 
-                {/* Habilidades Oficiales FetenQuest tal y como están */}
+                {/* Habilidades de Clase */}
                 <div className="space-y-2">
                   <div className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" /> Habilidades Oficiales FetenQuest 4.1 ({(selectedHero.abilities || []).length})
+                    <Sparkles className="w-4 h-4" /> Habilidades de Clase ({(selectedHero.abilities || []).length})
                   </div>
                   <div className="space-y-2">
                     {(selectedHero.abilities || []).map((ab, idx) => (
@@ -312,10 +315,10 @@ export default function TabletopPrintStudio() {
                   </div>
                 </div>
 
-                {/* Rangos Oficiales por Retos Completados (FetenQuest) */}
+                {/* Rangos por Retos Completados */}
                 <div className="space-y-2">
                   <div className="text-xs font-black uppercase tracking-wider text-amber-300">
-                    🏅 Progresión Oficial por Retos Completados (FetenQuest 4.1)
+                    🏅 Progresión de Rangos por Retos Completados
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                     {selectedHero.officialRanks.slice(0, 8).map((rk) => (
@@ -323,17 +326,17 @@ export default function TabletopPrintStudio() {
                         <strong className="text-amber-300">
                           Rango {rk.rank} · {rk.title} ({rk.questsReq} retos):
                         </strong>{' '}
-                        <span className="text-stone-300">{rk.heroReward || `+${selectedHero.hitDie} HP`}</span>
+                        <span className="text-stone-300">{rk.heroReward || '+1 PC o +1 PM'}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                {/* Escuelas de Magia Oficiales */}
+                {/* Escuelas de Magia */}
                 {selectedHero.schools.length > 0 && (
                   <div className="space-y-2">
                     <div className="text-xs font-black uppercase tracking-wider text-purple-300">
-                      🔮 Escuelas de Magia Oficiales ({selectedHero.schools.length})
+                      🔮 Escuelas de Magia ({selectedHero.schools.length})
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {selectedHero.schools.map((sc) => (
@@ -357,6 +360,7 @@ export default function TabletopPrintStudio() {
 
       {/* ================================================================== */}
       {/* TAB 2: HOJA DE PERSONAJE MODERNA Y ESPACIOSA (2 PÁGINAS A4/CARTA)  */}
+      {/* SIN MENCIONES DE D&D NI FETENQUEST · CON PC Y PM CLAROS · 1 USO ☐ */}
       {/* ================================================================== */}
       {subTab === 'sheet' && (
         <div className="space-y-4">
@@ -407,30 +411,30 @@ export default function TabletopPrintStudio() {
             </button>
           </div>
 
-          {/* ===================== PÁGINA 1: COMBATE D&D, D20 Y EQUIPO ===================== */}
+          {/* ===================== PÁGINA 1: COMBATE, PC/PM, D20 Y EQUIPO ===================== */}
           <div className="print-sheet-page max-w-[900px] mx-auto bg-white text-stone-900 rounded-2xl p-6 sm:p-8 shadow-2xl border-2 border-stone-300 space-y-5">
             <div className="border-b-2 border-stone-900 pb-3 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">
-                  HEROQUEST × D&D 5e (D4–D20) · FETENQUEST 4.1 LEGACY
+                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-stone-500">
+                  HEROQUEST · CRÓNICAS DEL ABISMO
                 </div>
                 <h1 className="text-2xl font-black tracking-tight text-stone-900">
-                  HOJA DE PERSONAJE — PÁGINA 1 (COMBATE, CA Y EQUIPO)
+                  HOJA DE PERSONAJE — PÁGINA 1 (COMBATE Y EQUIPO)
                 </h1>
               </div>
-              <div className="text-xs font-bold text-stone-700 border border-stone-400 rounded-lg px-3 py-1">
-                Oro (MO): <span className="inline-block w-20 border-b border-stone-500" />
+              <div className="text-xs font-bold text-stone-800 border-2 border-stone-700 rounded-xl px-3.5 py-1.5 bg-stone-50">
+                💰 Oro (MO): <span className="inline-block w-24 border-b border-stone-600" />
               </div>
             </div>
 
-            {/* Identidad + Rangos por Retos */}
+            {/* Identidad + Rangos */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="border-2 border-stone-800 rounded-xl p-2.5">
                 <div className="text-[9px] font-black uppercase text-stone-500">Nombre del Héroe</div>
                 <div className="h-6 border-b border-dashed border-stone-400 mt-1 font-bold text-sm" />
               </div>
               <div className="border-2 border-stone-800 rounded-xl p-2.5">
-                <div className="text-[9px] font-black uppercase text-stone-500">Clase / Héroe FetenQuest</div>
+                <div className="text-[9px] font-black uppercase text-stone-500">Clase / Héroe</div>
                 <div className="h-6 border-b border-dashed border-stone-400 mt-1 font-bold text-sm truncate">
                   {pre ? pre.name.split('/')[0].trim() : ''}
                 </div>
@@ -441,44 +445,60 @@ export default function TabletopPrintStudio() {
               </div>
               <div className="border-2 border-stone-800 rounded-xl p-2.5">
                 <div className="text-[9px] font-black uppercase text-stone-500">Rango / Retos Completados</div>
-                <div className="h-6 border-b border-dashed border-stone-400 mt-1 text-[10px] text-stone-500 flex items-end justify-between">
+                <div className="h-6 border-b border-dashed border-stone-400 mt-1 text-[10px] text-stone-600 flex items-end justify-between font-bold">
                   <span>Rango: ___</span>
                   <span>Retos: ___</span>
                 </div>
               </div>
             </div>
 
-            {/* Bloque Central: Stats Combate D&D + 4 Características D20 */}
+            {/* Bloque Central: Estadísticas HeroQuest (ATQ, DEF, PC, PM, MOV) + 4 Características D20 */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-              <div className="md:col-span-7 border-2 border-stone-800 rounded-xl p-3 space-y-2.5">
+              <div className="md:col-span-7 border-2 border-stone-900 rounded-xl p-3.5 space-y-3">
                 <div className="text-[10px] font-black uppercase tracking-wider text-stone-700">
-                  ⚔️ Combate D&D-HeroQuest (Ataque: 1D20 + Mod ≥ CA · Daño: D4–D12 + Mod)
+                  ⚔️ Estadísticas de Combate y Atributos Vitales
                 </div>
                 <div className="grid grid-cols-5 gap-2 text-center">
-                  {[
-                    { lbl: 'CA (ARMAD.)', val: pre ? `${pre.dndAC}` : '' },
-                    { lbl: 'HP MÁX / ACT', val: pre ? `${pre.dndHP} / ___` : '___ / ___' },
-                    { lbl: 'PM MÁX / ACT', val: pre ? `${pre.mind} / ___` : '___ / ___' },
-                    { lbl: 'DADO GOLPE', val: pre ? pre.hitDie : '' },
-                    { lbl: 'MOVIMIENTO', val: '6 / 2D6' },
-                  ].map((b) => (
-                    <div key={b.lbl} className="border-2 border-stone-700 rounded-xl p-2 bg-stone-50">
-                      <div className="text-[8px] font-black uppercase text-stone-600">{b.lbl}</div>
-                      <div className="h-8 flex items-center justify-center font-black text-sm text-stone-900">
-                        {b.val}
-                      </div>
+                  <div className="border-2 border-stone-800 rounded-xl p-2 bg-stone-50">
+                    <div className="text-[8px] font-black uppercase text-stone-600">⚔️ ATAQUE</div>
+                    <div className="h-9 flex items-center justify-center font-black text-base text-stone-900">
+                      {pre ? `${pre.at} DC` : '___ DC'}
                     </div>
-                  ))}
+                  </div>
+                  <div className="border-2 border-stone-800 rounded-xl p-2 bg-stone-50">
+                    <div className="text-[8px] font-black uppercase text-stone-600">🛡️ DEFENSA</div>
+                    <div className="h-9 flex items-center justify-center font-black text-base text-stone-900">
+                      {pre ? `${pre.def} DC` : '___ DC'}
+                    </div>
+                  </div>
+                  <div className="border-2 border-stone-900 rounded-xl p-2 bg-stone-100">
+                    <div className="text-[8px] font-black uppercase text-stone-700">❤️ CUERPO (PC)</div>
+                    <div className="h-9 flex items-center justify-center font-black text-sm text-stone-900">
+                      {pre ? `${pre.pc} / ___` : '___ / ___'}
+                    </div>
+                  </div>
+                  <div className="border-2 border-stone-900 rounded-xl p-2 bg-stone-100">
+                    <div className="text-[8px] font-black uppercase text-stone-700">🧠 MENTE (PM)</div>
+                    <div className="h-9 flex items-center justify-center font-black text-sm text-stone-900">
+                      {pre ? `${pre.pm} / ___` : '___ / ___'}
+                    </div>
+                  </div>
+                  <div className="border-2 border-stone-800 rounded-xl p-2 bg-stone-50">
+                    <div className="text-[8px] font-black uppercase text-stone-600">🥾 MOVIM.</div>
+                    <div className="h-9 flex items-center justify-center font-black text-base text-stone-900">
+                      2D6
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-300 text-[11px] font-bold">
-                  <span>💀 Salvaciones de Muerte (D20 al llegar a 0 HP · 10+ Éxito · 20 Revive):</span>
-                  <span className="font-mono">Éxitos: ○ ○ ○ &nbsp;|&nbsp; Fallos: ○ ○ ○</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-300 text-[11px] font-bold">
+                  <span>💀 Salvaciones de Muerte (D20 al llegar a 0 PC · 10+ Éxito · 20 Revive con 1 PC):</span>
+                  <span className="font-mono text-stone-900">Éxitos: ○ ○ ○ &nbsp;|&nbsp; Fallos: ○ ○ ○</span>
                 </div>
               </div>
 
-              <div className="md:col-span-5 border-2 border-stone-900 rounded-xl p-3 space-y-2 bg-stone-50">
+              <div className="md:col-span-5 border-2 border-stone-900 rounded-xl p-3.5 space-y-2.5 bg-stone-50">
                 <div className="text-[10px] font-black uppercase tracking-wider text-stone-800">
-                  🎲 Características D20 (Modificador)
+                  🎲 Características D20 (Pruebas, Trampas y Crafteo)
                 </div>
                 <div className="grid grid-cols-4 gap-2 text-center">
                   {D20_STATS_META.map((st) => (
@@ -490,17 +510,17 @@ export default function TabletopPrintStudio() {
                     </div>
                   ))}
                 </div>
-                <div className="text-[10px] text-stone-700 border-t border-stone-300 pt-1.5 min-h-[34px]">
+                <div className="text-[10px] text-stone-700 border-t border-stone-300 pt-1.5 min-h-[34px] leading-snug">
                   <strong>Rasgo D20:</strong> {pre ? pre.d20Trait : ''}
                 </div>
               </div>
             </div>
 
-            {/* Ranuras de Equipo Equipado (CA + Dados D4–D12 + Metal Pesado) */}
+            {/* Ranuras de Equipo Equipado (Dados de Combate DC + Metal Pesado) */}
             <div className="border-2 border-stone-800 rounded-xl p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300 pb-1.5">
                 <span className="text-xs font-black uppercase tracking-wider text-stone-900">
-                  🛡️ Equipo Equipado por Ranuras (Anota Dado D4–D12 o Bono de CA)
+                  🛡️ Equipo Equipado por Ranuras (Anota Dados de Combate DC y Propiedades)
                 </span>
                 <span className="text-[11px] font-bold text-stone-700">
                   Piezas Metal Pesado (−1 Vientos c/u): [ ___ ]
@@ -508,10 +528,10 @@ export default function TabletopPrintStudio() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 {[
-                  '✋ Mano Derecha (Arma 1M o 2M · Daño D4–D12)',
-                  '🛡️ Mano Izquierda (Escudo +2 CA / 2ª Arma)',
+                  '✋ Mano Derecha (Arma 1M o 2M · Dados de Ataque)',
+                  '🛡️ Mano Izquierda (Escudo +1 DC Def / 2ª Arma)',
                   '🪖 Cabeza (Yelmo / Capucha / Diadema)',
-                  '🦺 Torso (Cuero CA12 / Malla CA14 / Placas CA16)',
+                  '🦺 Torso (Cuero / Cota de Malla / Placas)',
                   '🧥 Capa (Viajero / Mágica / Sombras)',
                   '💪 Brazales / Muñequeras',
                   '🥾 Botas / Grebas',
@@ -522,7 +542,7 @@ export default function TabletopPrintStudio() {
                   <div key={slot} className="border border-stone-400 rounded-lg px-2.5 py-2 flex flex-col gap-1">
                     <span className="text-[9px] font-black uppercase text-stone-500">{slot}</span>
                     <div className="h-5 border-b border-dashed border-stone-300 flex items-center justify-between text-[10px] text-stone-400">
-                      <span>Nombre / Dado o CA / Material</span>
+                      <span>Nombre / Dados DC / Propiedad</span>
                       <span>[ ] Metal</span>
                     </div>
                   </div>
@@ -530,30 +550,30 @@ export default function TabletopPrintStudio() {
               </div>
             </div>
 
-            {/* Mochila, Pociones y Pergaminos (Portabilidad: 8 espacios + Bandolera) */}
+            {/* Mochila, Pociones y Pergaminos (Portabilidad: 8 espacios + Bandolera · 1 cuadro de uso) */}
             <div className="border-2 border-stone-800 rounded-xl p-3.5 space-y-2">
               <div className="flex items-center justify-between border-b border-stone-300 pb-1">
                 <span className="text-xs font-black uppercase tracking-wider text-stone-900">
-                  🎒 Mochila, Pociones y Pergaminos Mágicos (Portabilidad: 8 objetos · +3 con Bandolera)
+                  🎒 Mochila, Pociones y Pergaminos (Portabilidad: 8 objetos · +3 con Bandolera)
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
                 {Array.from({ length: 10 }).map((_, i) => (
-                  <div key={i} className="h-6 border-b border-stone-400 flex items-end justify-between text-[10px] text-stone-400">
+                  <div key={i} className="h-6 border-b border-stone-400 flex items-end justify-between text-[10px] text-stone-500">
                     <span>{i + 1}.</span>
-                    <span>Usos: ☐ ☐</span>
+                    <span className="font-mono">Uso: ☐</span>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* ===================== PÁGINA 2: HABILIDADES, HECHIZOS, CRAFTEO Y NOTAS ===================== */}
+          {/* ===================== PÁGINA 2: HABILIDADES, HECHIZOS, CRAFTEO Y REFERENCIA ===================== */}
           <div className="print-sheet-page max-w-[900px] mx-auto bg-white text-stone-900 rounded-2xl p-6 sm:p-8 shadow-2xl border-2 border-stone-300 space-y-5">
             <div className="border-b-2 border-stone-900 pb-2.5 flex items-end justify-between">
               <div>
-                <div className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">
-                  HEROQUEST × D&D 5e (D4–D20) · FETENQUEST 4.1 LEGACY
+                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-stone-500">
+                  HEROQUEST · CRÓNICAS DEL ABISMO
                 </div>
                 <h2 className="text-xl font-black text-stone-900">
                   HOJA DE PERSONAJE — PÁGINA 2 (HABILIDADES, MAGIA Y CRAFTEO)
@@ -562,10 +582,10 @@ export default function TabletopPrintStudio() {
               <span className="text-xs font-bold text-stone-600">Héroe: _______________________</span>
             </div>
 
-            {/* Habilidades Oficiales FetenQuest */}
+            {/* Habilidades de Clase y Rangos (SOLO 1 CUADRO ☐) */}
             <div className="border-2 border-stone-800 rounded-xl p-3.5 space-y-2.5">
               <div className="text-xs font-black uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-1">
-                ⚡ Habilidades Oficiales FetenQuest y Recompensas de Rango (Tacha ☐ al usar)
+                ⚡ Habilidades de Clase y Recompensas de Rango (Tacha ☐ al usar)
               </div>
               {pre && (pre.abilities || []).length > 0 ? (
                 <div className="space-y-2">
@@ -574,7 +594,7 @@ export default function TabletopPrintStudio() {
                       <div className="flex items-center justify-between font-black">
                         <span>{ab.name}</span>
                         <span className="text-[10px] font-mono">
-                          {ab.usage || 'Pasiva'} &nbsp; ☐ ☐ ☐
+                          {ab.usage || 'Pasiva'} &nbsp; Uso: ☐
                         </span>
                       </div>
                       <p className="text-[11px] text-stone-700 leading-snug">{ab.text}</p>
@@ -583,7 +603,7 @@ export default function TabletopPrintStudio() {
                   {Array.from({ length: 2 }).map((_, i) => (
                     <div key={`extra_${i}`} className="border border-dashed border-stone-400 rounded-lg p-2.5 h-14 flex justify-between text-[10px] text-stone-400">
                       <span>Recompensa de Rango / Habilidad adicional:</span>
-                      <span>Usos: ☐ ☐ ☐</span>
+                      <span className="font-mono">Uso: ☐</span>
                     </div>
                   ))}
                 </div>
@@ -593,7 +613,7 @@ export default function TabletopPrintStudio() {
                     <div key={i} className="border border-stone-400 rounded-lg p-2.5 space-y-2">
                       <div className="flex items-center justify-between text-[10px] font-bold text-stone-500">
                         <span>Habilidad {i + 1}: ____________________________________________</span>
-                        <span>Usos: ☐ ☐ ☐</span>
+                        <span className="font-mono">Uso: ☐</span>
                       </div>
                       <div className="h-5 border-b border-dashed border-stone-300" />
                       <div className="h-4 border-b border-dashed border-stone-300" />
@@ -603,11 +623,11 @@ export default function TabletopPrintStudio() {
               )}
             </div>
 
-            {/* Grimorio / Hechizos y Pergaminos */}
+            {/* Grimorio / Hechizos y Pergaminos (SOLO 1 CUADRO ☐) */}
             <div className="border-2 border-stone-800 rounded-xl p-3.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300 pb-1">
                 <span className="text-xs font-black uppercase tracking-wider text-stone-900">
-                  🔮 Grimorio / Escuelas de Magia y Pergaminos
+                  🔮 Grimorio / Hechizos y Pergaminos Mágicos
                 </span>
                 <span className="text-[10px] font-bold text-stone-600">
                   Escuela(s): _________________________ · Saber: [ ] Arcano [ ] Divino [ ] Rúnico
@@ -617,7 +637,7 @@ export default function TabletopPrintStudio() {
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="h-7 border-b border-stone-400 flex items-end justify-between text-[10px] text-stone-500">
                     <span>{i + 1}. Hechizo / Pergamino y efecto:</span>
-                    <span>Usos: ☐ ☐ ☐</span>
+                    <span className="font-mono">Uso: ☐</span>
                   </div>
                 ))}
               </div>
@@ -641,7 +661,7 @@ export default function TabletopPrintStudio() {
 
               <div className="border-2 border-stone-800 rounded-xl p-3.5 space-y-2">
                 <div className="text-xs font-black uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-1">
-                  🩹 Cicatrices de Batalla y Diario de Retos
+                  🩹 Cicatrices de Batalla y Notas de Aventura
                 </div>
                 <div className="space-y-2.5">
                   {Array.from({ length: 6 }).map((_, i) => (
@@ -651,19 +671,38 @@ export default function TabletopPrintStudio() {
               </div>
             </div>
 
-            {/* Pie de Referencia Rápida D4–D20 + Rangos + Vientos + Reglas de Usos */}
-            <div className="border-2 border-stone-900 rounded-xl p-2.5 bg-stone-100 text-[10px] text-stone-800 space-y-1">
-              <div>
-                <strong>🎲 Dados D&D:</strong> D20 Ataque/Pruebas (CD 10/15/20 · 20 Crítico daño ×2) · D4 Dagas/Agujas · D6 Espada corta/Fuego/Vientos 2D6 · D8 Marciales/Curar · D10 Alabarda/Oro 2D10×5 · D12 Mandoble/Gran Hacha.
+            {/* Pie de Referencia Rápida MODERNO Y LIMPIO (3 Columnas Estructuradas, sin menciones de D&D ni FetenQuest) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div className="border-2 border-stone-800 rounded-xl p-3 bg-stone-50 space-y-1.5">
+                <div className="text-[10px] font-black uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-1">
+                  🎲 Pruebas D20 y Crafteo
+                </div>
+                <ul className="text-[10px] text-stone-700 space-y-1 leading-snug">
+                  <li><strong>Pruebas:</strong> 1D20 + Mod ≥ CD (10 Fácil · 15 Normal · 20 Difícil).</li>
+                  <li><strong>20 Natural:</strong> Crítico / Obra Maestra · <strong>1:</strong> Pifia.</li>
+                  <li><strong>Forja:</strong> 1D20 + FUE · <strong>Alquimia/Runas:</strong> 1D20 + MEN.</li>
+                </ul>
               </div>
-              <div>
-                <strong>📜 Usos y Recuperación:</strong> <em>Pergaminos</em> = 1 solo uso (se descartan). <em>Hechizos/Runas</em> = se recuperan entre misiones (en reto solo con Pócima de Recuerdo o Sabiduría Ancestral). <em>Habilidades</em> = 1/misión o según condición (recargable con Pócima de Sabiduría Ancestral, máx. 1/misión).
+
+              <div className="border-2 border-stone-800 rounded-xl p-3 bg-stone-50 space-y-1.5">
+                <div className="text-[10px] font-black uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-1">
+                  📜 Usos y Recuperación
+                </div>
+                <ul className="text-[10px] text-stone-700 space-y-1 leading-snug">
+                  <li><strong>Pergaminos:</strong> 1 solo uso (se descartan al lanzar).</li>
+                  <li><strong>Hechizos / Runas:</strong> se recuperan entre misiones (o con Pócima de Recuerdo / Sabiduría Ancestral).</li>
+                  <li><strong>Habilidades:</strong> 1/misión o condición (recarga con Sabiduría Ancestral, máx. 1/misión).</li>
+                </ul>
               </div>
-              <div>
-                <strong>🏅 Rangos FetenQuest (por Retos):</strong> R1 Aprendiz (0) · R2 Aventurero (7) · R3 Veterano (14) · R4 Defensor (21) · R5 Renombrado (28) · R6 Inspirador (35).
-              </div>
-              <div>
-                <strong>🌬️ Vientos de la Magia (2D6 − Metal Pesado):</strong> 2 = Pifia (+Vientos del Caos 2D6−2) · 3–4 = Inestable (Arcano) · 5–11 = Éxito · 12 = Crítico (NO gasta uso ni PM). Runas nunca sufren Caos.
+
+              <div className="border-2 border-stone-800 rounded-xl p-3 bg-stone-50 space-y-1.5">
+                <div className="text-[10px] font-black uppercase tracking-wider text-stone-900 border-b border-stone-300 pb-1">
+                  🌬️ Vientos (2D6) y 🏅 Rangos
+                </div>
+                <ul className="text-[10px] text-stone-700 space-y-1 leading-snug">
+                  <li><strong>Vientos (2D6 − Metal):</strong> 2 Pifia/Caos · 3–4 Inestable · 5–11 Éxito · 12 Crítico (no gasta uso).</li>
+                  <li><strong>Rangos (por Retos):</strong> R1 (0) · R2 (7) · R3 (14) · R4 (21) · R5 (28) · R6 (35).</li>
+                </ul>
               </div>
             </div>
           </div>
@@ -671,7 +710,7 @@ export default function TabletopPrintStudio() {
       )}
 
       {/* ================================================================== */}
-      {/* TAB 3: CATÁLOGOS IMPRIMIBLES COMPLETOS                             */}
+      {/* TAB 3: CATÁLOGOS IMPRIMIBLES COMPLETOS (HEROQUEST + D20)           */}
       {/* ================================================================== */}
       {subTab === 'catalogs' && (
         <div className="space-y-4">
@@ -679,7 +718,7 @@ export default function TabletopPrintStudio() {
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: 'craft', label: '⚒️ Crafteo D20' },
-                { id: 'armory', label: `⚔️ Armería D&D (${FQ_ARMORY_CATALOG.length})` },
+                { id: 'armory', label: `⚔️ Armería (${FQ_ARMORY_CATALOG.length})` },
                 { id: 'potions', label: `🧪 Pociones (${FQ_POTIONS_TABLE.length})` },
                 { id: 'scrolls', label: `📜 Pergaminos (${FQ_SCROLLS_DETAILED.length})` },
                 { id: 'magic', label: `🔮 Escuelas Magia (${FQ_SPELL_SCHOOLS.length})` },
@@ -741,25 +780,24 @@ export default function TabletopPrintStudio() {
             {catalogSection === 'armory' && (
               <>
                 <div className="border-b-2 border-stone-900 pb-2">
-                  <h2 className="text-xl font-black">⚔️ ARMERÍA FETENQUEST 4.1 ADAPTADA A D&D (D4–D12 Y CA)</h2>
-                  <p className="text-xs text-stone-600">Sin candados de nivel · Respeta restricciones oficiales de clase y portabilidad.</p>
+                  <h2 className="text-xl font-black">⚔️ ARMERÍA COMPLETA (DADOS DE COMBATE HEROQUEST)</h2>
+                  <p className="text-xs text-stone-600">Sin candados de nivel · Respeta restricciones de clase y portabilidad.</p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  {FQ_ARMORY_CATALOG.map((it, idx) => {
-                    const dnd = getArmoryDndMeta(it);
-                    return (
-                      <div key={idx} className="border border-stone-300 rounded-lg p-2 space-y-0.5">
-                        <div className="flex items-center justify-between gap-2 font-black">
-                          <span>{it.name}</span>
-                          <span className="text-[10px] font-mono bg-stone-200 px-1.5 py-0.5 rounded">{dnd.tag}</span>
-                        </div>
-                        <div className="text-[10px] text-stone-600">
-                          {dnd.dndRule} {it.hands ? `· ${it.hands}` : ''} {it.price || it.gold ? `· ${it.price || it.gold} MO` : ''}
-                        </div>
-                        <div className="text-[11px] text-stone-800">{it.notes || it.effect || it.special || ''}</div>
+                  {FQ_ARMORY_CATALOG.map((it, idx) => (
+                    <div key={idx} className="border border-stone-300 rounded-lg p-2.5 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 font-black">
+                        <span>{it.name}</span>
+                        <span className="text-[10px] font-mono bg-stone-200 px-1.5 py-0.5 rounded">
+                          {it.dc || it.cat || 'Equipo'}
+                        </span>
                       </div>
-                    );
-                  })}
+                      <div className="text-[10px] text-stone-600">
+                        {it.cat} {it.hands ? `· ${it.hands}` : ''} {it.price ? `· ${it.price} MO` : ''}
+                      </div>
+                      <div className="text-[11px] text-stone-800">{it.traits || it.notes || it.effect || ''}</div>
+                    </div>
+                  ))}
                 </div>
               </>
             )}
@@ -767,13 +805,16 @@ export default function TabletopPrintStudio() {
             {catalogSection === 'potions' && (
               <>
                 <div className="border-b-2 border-stone-900 pb-2">
-                  <h2 className="text-xl font-black">🧪 BOTICA OFICIAL DE 20 POCIONES (ADAPTADA A HP D&D)</h2>
+                  <h2 className="text-xl font-black">🧪 BOTICA DE 20 POCIONES</h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {FQ_POTIONS_TABLE.map((p, idx) => (
                     <div key={idx} className="border border-stone-300 rounded-lg p-2.5 space-y-0.5">
-                      <div className="font-black">{idx + 1}. {p.name}</div>
-                      <div className="text-[11px] text-stone-700">{getPotionDndEffect(p)}</div>
+                      <div className="flex justify-between font-black">
+                        <span>{idx + 1}. {p.name}</span>
+                        <span className="text-[10px] font-mono text-stone-600">{p.price || 150} MO</span>
+                      </div>
+                      <div className="text-[11px] text-stone-700">{p.effect || p.text}</div>
                     </div>
                   ))}
                 </div>
@@ -783,7 +824,7 @@ export default function TabletopPrintStudio() {
             {catalogSection === 'scrolls' && (
               <>
                 <div className="border-b-2 border-stone-900 pb-2 space-y-1">
-                  <h2 className="text-xl font-black">📜 20 PERGAMINOS MÁGICOS OFICIALES (FETENQUEST 4.1)</h2>
+                  <h2 className="text-xl font-black">📜 20 PERGAMINOS MÁGICOS (1 SOLO USO)</h2>
                   {SPELL_AND_ABILITY_USAGE_RULES.map((rule, idx) => (
                     <p key={idx} className="text-[11px] text-stone-700">{rule}</p>
                   ))}
@@ -835,13 +876,13 @@ export default function TabletopPrintStudio() {
                 {selectedSchoolId === 'chaos_d20' ? (
                   <div className="space-y-2">
                     <h2 className="text-lg font-black border-b-2 border-stone-900 pb-1">
-                      💀 HECHIZOS DEL CAOS OFICIALES (TABLA D20)
+                      💀 HECHIZOS DEL CAOS (TABLA D20)
                     </h2>
                     {FQ_CHAOS_SPELLS_D20.map((c, idx) => (
                       <div key={idx} className="border border-stone-300 rounded-lg p-2.5 text-xs space-y-0.5">
                         <div className="flex justify-between font-black">
                           <span>[D20: {c.range}] {c.name}</span>
-                          <span className="font-mono text-[10px]">{c.uses} · ☐ ☐ ☐</span>
+                          <span className="font-mono text-[10px]">{c.uses} · Uso: ☐</span>
                         </div>
                         <p className="text-[11px] text-stone-700">{c.text}</p>
                       </div>
@@ -858,7 +899,7 @@ export default function TabletopPrintStudio() {
                         <div key={i} className="border border-stone-400 rounded-xl p-3 text-xs space-y-1">
                           <div className="flex justify-between font-black">
                             <span>{sp.name}</span>
-                            <span className="font-mono text-[10px]">Usos: ☐ ☐ ☐</span>
+                            <span className="font-mono text-[10px]">Uso: ☐</span>
                           </div>
                           <p className="text-[11px] text-stone-700 leading-relaxed">{sp.text}</p>
                         </div>
@@ -872,7 +913,7 @@ export default function TabletopPrintStudio() {
             {catalogSection === 'traps' && (
               <div className="space-y-4 text-xs">
                 <div className="border-b-2 border-stone-900 pb-2">
-                  <h2 className="text-xl font-black">⚠️ TRAMPAS OFICIALES FETENQUEST (D&D) + PORTABILIDAD Y RANGOS</h2>
+                  <h2 className="text-xl font-black">⚠️ TRAMPAS, PORTABILIDAD Y RANGOS</h2>
                 </div>
 
                 <div className="space-y-1.5">
@@ -883,7 +924,7 @@ export default function TabletopPrintStudio() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <h3 className="font-black uppercase text-stone-800">⚠️ Trampas de Tablero (Salvación D20 AGI CD 13 = Mitad de Daño)</h3>
+                  <h3 className="font-black uppercase text-stone-800">⚠️ Trampas de Tablero (Desarme D20 AGI CD 13)</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {(FQ_BOARD_TRAPS || []).map((t, i) => (
                       <div key={i} className="p-2.5 rounded-lg border border-stone-400 space-y-0.5">
@@ -909,7 +950,7 @@ export default function TabletopPrintStudio() {
                 )}
 
                 <div className="space-y-1.5">
-                  <h3 className="font-black uppercase text-stone-800">🏅 Tabla Oficial de Rangos por Retos (FetenQuest 4.1)</h3>
+                  <h3 className="font-black uppercase text-stone-800">🏅 Tabla de Rangos por Retos Completados</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
                     {FQ_RANK_PROGRESSION.map((r) => (
                       <div key={r.rank} className="p-2 rounded-lg border border-stone-300 text-center">
@@ -922,7 +963,7 @@ export default function TabletopPrintStudio() {
 
                 {FQ_TRAPS_RULES && (
                   <div className="p-2.5 rounded-lg border border-stone-400 bg-stone-50 text-[11px]">
-                    <strong>Reglas de Detección y Desarme:</strong> Buscar Trampas (D20 MEN CD 13) · Desarmar Trampas (D20 AGI CD 13; Enano y Explorador con Ventaja). Daño D&D: Aguja 1D4 · Lanza 1D6 · Foso 1D8 · Roca/Derrumbe 2D6.
+                    <strong>Detección y Desarme con D20:</strong> Buscar Trampas (D20 MEN CD 13) · Desarmar Trampas (D20 AGI CD 13; Enano y Explorador tiran con Ventaja). El daño se resuelve con Dados de Combate HeroQuest y Puntos de Cuerpo (PC).
                   </div>
                 )}
               </div>
