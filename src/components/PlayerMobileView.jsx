@@ -2447,43 +2447,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               </div>
             </div>
 
-            {/* Profesión, Rasgo (Quirk), Familiar y Seguidores */}
-            {(hero.professionId || hero.quirk || hero.familiar || (hero.followers || []).length > 0) && (
-              <div className="grimoire-panel rounded-2xl p-3.5 border-purple-700/50 space-y-2 text-[11px]">
-                <div className="font-bold uppercase tracking-wider text-purple-300">
-                  🛠️ Identidad de Ciudad y Compañeros
-                </div>
-                {hero.professionId && (() => {
-                  const p = PROFESSIONS.find((x) => x.id === hero.professionId);
-                  return p ? (
-                    <div className="p-2 rounded-xl bg-stone-950/80 border border-stone-800">
-                      <strong className="text-amber-300">{p.icon} Profesión ({p.name}):</strong>{' '}
-                      <span className="text-emerald-300">{p.cityBonus}</span>{' '}
-                      <span className="text-stone-300">{p.dungeonBonus}</span>
-                    </div>
-                  ) : null;
-                })()}
-                {hero.quirk && (
-                  <div className="p-2 rounded-xl bg-stone-950/80 border border-stone-800">
-                    <strong className="text-purple-300">{hero.quirk.icon} Rasgo ({hero.quirk.name}):</strong>{' '}
-                    <span className="text-emerald-300">+ {hero.quirk.bonus}</span>{' '}
-                    <span className="text-red-300">- {hero.quirk.drawback}</span>
-                  </div>
-                )}
-                {hero.familiar && (
-                  <div className="p-2 rounded-xl bg-purple-950/30 border border-purple-800/50">
-                    <strong className="text-purple-200">{hero.familiar.icon} Familiar ({hero.familiar.name}):</strong>{' '}
-                    <span className="text-stone-200">{hero.familiar.ability}</span>
-                  </div>
-                )}
-                {(hero.followers || []).map((f) => (
-                  <div key={f.id} className="p-2 rounded-xl bg-amber-950/30 border border-amber-800/50">
-                    <strong className="text-amber-200">🛡️ Seguidor: {f.name}</strong> ({f.stats}) — {f.ability}
-                  </div>
-                ))}
-              </div>
-            )}
-
             {/* Estados Activos (Completo, Ilustrado e Informado) */}
             {(() => {
               const activeIds = new Set(activeEffects.map((e) => e.id));
@@ -2992,8 +2955,8 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 </div>
               </div>
 
-              {/* 4 Sub-Pestañas Limpias: Puesto, Uso, Mochila y Crafteo Digital */}
-              <div className="grid grid-cols-4 gap-1 bg-stone-950/90 p-1 rounded-xl border border-stone-800 text-[10px] font-bold">
+              {/* 3 Sub-Pestañas Limpias: Equipado, Pociones y Mochila */}
+              <div className="grid grid-cols-3 gap-1.5 bg-stone-950/90 p-1 rounded-xl border border-stone-800 text-[11px] font-bold">
                 <button
                   onClick={() => setGearSubTab('equipped')}
                   className={`py-2 rounded-lg cursor-pointer transition ${
@@ -3012,7 +2975,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                       : 'text-stone-400 hover:text-stone-200'
                   }`}
                 >
-                  🧪 Uso ({consumableItems.length})
+                  🧪 Pociones ({consumableItems.length})
                 </button>
                 <button
                   onClick={() => setGearSubTab('backpack')}
@@ -3024,19 +2987,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 >
                   🎒 Mochila ({backpackItems.length})
                 </button>
-                <button
-                  onClick={() => setGearSubTab('craft')}
-                  className={`py-2 rounded-lg cursor-pointer transition ${
-                    gearSubTab === 'craft'
-                      ? 'bg-purple-600 text-white shadow'
-                      : 'text-stone-400 hover:text-stone-200'
-                  }`}
-                >
-                  ⚒️ Crafteo
-                </button>
               </div>
 
-              {enrichedAll.length === 0 && gearSubTab !== 'craft' ? (
+              {enrichedAll.length === 0 ? (
                 <div className="grimoire-panel rounded-2xl p-8 text-center text-stone-400 text-sm">
                   Tu mochila está vacía. Cuando encuentres tesoros, el DM te los enviará directo aquí.
                 </div>
@@ -3128,177 +3081,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     </div>
                   )}
 
-                  {gearSubTab === 'craft' && (
-                    <div className="space-y-3">
-                      <div className="grimoire-panel rounded-2xl p-3.5 space-y-2">
-                        <div className="text-xs font-bold text-purple-300">
-                          🎒 Tu Bolsa de Materiales Digitales
-                        </div>
-                        <p className="text-[11px] text-stone-400">
-                          Cuando el DM te envíe materiales de monstruos, muebles o trampas aparecerán aquí automáticamente.
-                        </p>
-                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                          {MATERIALS_CATALOG.map((m) => {
-                            const qty = Number(hero.materials?.[m.id] || 0);
-                            return (
-                              <div
-                                key={m.id}
-                                className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between ${
-                                  qty > 0
-                                    ? 'bg-stone-900 border-amber-700/60 text-stone-100'
-                                    : 'bg-stone-950/60 border-stone-800/70 text-stone-500'
-                                }`}
-                              >
-                                <span>{m.icon} {m.name}</span>
-                                <strong className={qty > 0 ? 'text-amber-300' : ''}>×{qty}</strong>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="grimoire-panel rounded-2xl p-3.5 space-y-2.5">
-                        {(() => {
-                          const qualified = isQualifiedAlchemist(hero);
-                          const pillars = getHeroPillars(hero);
-                          return (
-                            <>
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="text-xs font-bold text-amber-300">
-                                  🧪 Alquimia en Campo
-                                </div>
-                                <span
-                                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
-                                    qualified
-                                      ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200'
-                                      : 'bg-amber-950/70 border-amber-500/60 text-amber-200'
-                                  }`}
-                                >
-                                  {qualified
-                                    ? `✨ Calificado (Ventaja · +${Math.max(pillars.MEN, pillars.SUE) + 2})`
-                                    : `🍀 Por Suerte (SUE ${formatMod(pillars.SUE)})`}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-300 leading-snug">
-                                Cualquiera puede intentar destilar en cualquier momento: los <strong>Calificados</strong> (Alquimista, Mago, Druida, Clérigo, Gnomo o Prof. Alquimista/Escriba) tiran con <strong>Ventaja</strong>. Sin formación depende de tu <strong>Suerte</strong> (puede salir perfecto, volverse <em>Poción de Destino Imprevisible</em> o fallar).
-                              </p>
-
-                              {craftOutcome && (
-                                <div
-                                  className={`p-2.5 rounded-xl border text-xs space-y-1 ${
-                                    craftOutcome.kind === 'crit'
-                                      ? 'bg-amber-950/50 border-amber-400 text-amber-100'
-                                      : craftOutcome.kind === 'ok'
-                                      ? 'bg-emerald-950/45 border-emerald-500 text-emerald-100'
-                                      : craftOutcome.kind === 'unstable'
-                                      ? 'bg-purple-950/50 border-purple-500 text-purple-100'
-                                      : 'bg-rose-950/55 border-rose-500 text-rose-100'
-                                  }`}
-                                >
-                                  <div className="font-bold">{craftOutcome.title}</div>
-                                  <div className="text-[11px]">{craftOutcome.text}</div>
-                                </div>
-                              )}
-
-                              {CRAFTING_RECIPES.filter((r) => !r.onlyInCity && r.id !== 'rec_mejora_artefacto').map((r) => {
-                                const canCraft = Object.entries(r.ingredients).every(
-                                  ([mId, q]) => Number(hero.materials?.[mId] || 0) >= q
-                                );
-                                return (
-                                  <div
-                                    key={r.id}
-                                    className={`p-3 rounded-xl border text-xs space-y-1.5 ${
-                                      canCraft
-                                        ? 'bg-emerald-950/25 border-emerald-700/60'
-                                        : 'bg-stone-950/70 border-stone-800 opacity-75'
-                                    }`}
-                                  >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <strong className="text-amber-200">{r.name}</strong>
-                                      <span className="text-[10px] text-emerald-300 font-bold shrink-0">{r.dice}</span>
-                                    </div>
-                                    <p className="text-[11px] text-stone-300">{r.effect}</p>
-                                    <div className="flex flex-wrap gap-1">
-                                      {Object.entries(r.ingredients).map(([mId, q]) => {
-                                        const mat = getMaterialById(mId);
-                                        const have = Number(hero.materials?.[mId] || 0);
-                                        return (
-                                          <span
-                                            key={mId}
-                                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                              have >= q ? 'bg-emerald-900/60 text-emerald-200' : 'bg-red-950/60 text-red-300'
-                                            }`}
-                                          >
-                                            {mat.icon} {mat.name} {have}/{q}
-                                          </span>
-                                        );
-                                      })}
-                                    </div>
-                                    {canCraft && (
-                                      <button
-                                        onClick={async () => {
-                                          const res = rollPotionCraftAttempt(hero, r);
-                                          const nextMats = { ...(hero.materials || {}) };
-                                          Object.entries(r.ingredients).forEach(([mId, q]) => {
-                                            nextMats[mId] = Math.max(0, Number(nextMats[mId] || 0) - q);
-                                          });
-                                          const nextInv = [...(hero.inventory || [])];
-                                          let nextPC = hero.currentPC ?? hero.maxPC;
-                                          if (res.pcLoss) nextPC = Math.max(0, nextPC - res.pcLoss);
-                                          if (res.item) {
-                                            const copies = 1 + (res.qtyBonus || 0);
-                                            for (let n = 0; n < copies; n++) {
-                                              nextInv.push({
-                                                id: `mob-craft-${Date.now()}-${n}`,
-                                                ...res.item,
-                                                traits: res.item.special,
-                                                equipped: false,
-                                                qty: 1,
-                                              });
-                                            }
-                                          }
-                                          const kindMap = {
-                                            critico: 'crit',
-                                            exito: 'ok',
-                                            imprevisible: 'unstable',
-                                            fallo: 'fail',
-                                          };
-                                          const outcomeObj = {
-                                            kind: kindMap[res.outcome] || 'ok',
-                                            title: res.title,
-                                            text: res.text,
-                                          };
-                                          await pushHeroUpdate({
-                                            ...hero,
-                                            currentPC: nextPC,
-                                            materials: nextMats,
-                                            inventory: nextInv,
-                                          });
-                                          setCraftOutcome(outcomeObj);
-                                          await notifyDMAction({
-                                            abilityName: `🧪 Alquimia: ${r.name}`,
-                                            attackDice: 0,
-                                            damageType: 'Alquimia',
-                                            description: `${outcomeObj.title} — ${outcomeObj.text}`,
-                                          });
-                                        }}
-                                        className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-black text-[11px] cursor-pointer"
-                                      >
-                                        {qualified ? '✨ Destilar con Ventaja' : '🍀 Intentar por Suerte'}
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </>
-                          );
-                        })()}
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-sky-950/35 border border-sky-700/50 text-[11px] text-sky-200">
-                        🏛️ <strong>Forja de Armas y Armaduras:</strong> El equipo por rareza (Común → Legendario) solo puede forjarse visitando la <strong>Herrería de la Ciudad</strong> entre misiones.
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>
@@ -4881,20 +4663,18 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                   </div>
                 )}
 
-                {/* Selector de Secciones de la Ciudad (1 sección a la vez, ordenado y sin amontonar) */}
-                <div className="grid grid-cols-5 gap-1 pt-2 border-t border-slate-800">
+                {/* Selector de Secciones de la Ciudad (3 secciones limpias: Posada, Herrería y Alquimia) */}
+                <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-800">
                   {[
                     { id: 'posada', icon: '🍺', label: 'Posada' },
-                    { id: 'herreria', icon: '⚒️', label: 'Herrería' },
+                    { id: 'herreria', icon: '⚔️', label: 'Herrería' },
                     { id: 'alquimista', icon: '🧪', label: 'Alquimia' },
-                    { id: 'gremio', icon: '🐾', label: 'Gremio' },
-                    { id: 'banco', icon: '🏦', label: 'Banco' },
                   ].map((sec) => (
                     <button
                       key={sec.id}
                       type="button"
                       onClick={() => setMobileCitySection(sec.id)}
-                      className={`py-2 px-1 rounded-xl text-[10px] font-black flex flex-col items-center gap-0.5 border cursor-pointer transition ${
+                      className={`py-2 px-1 rounded-xl text-[11px] font-black flex flex-col items-center gap-0.5 border cursor-pointer transition ${
                         mobileCitySection === sec.id
                           ? 'bg-amber-500 text-slate-950 border-amber-300 shadow'
                           : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-amber-600/60'
@@ -4907,82 +4687,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 </div>
               </div>
 
-              {/* ==================== SECCIÓN 1: POSADA, BANQUETES Y CONTRATOS ==================== */}
+              {/* ==================== SECCIÓN 1: POSADA ==================== */}
               {mobileCitySection === 'posada' && (
                 <div className="space-y-4">
-              {/* Tablón de Contratos de la Taberna (Votación en Vivo — Sin Spoilers) */}
-              {cityContracts.length > 0 && (
-                <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 border-amber-500/50">
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                      📜 Tablón de Contratos (Vota tu Próxima Aventura)
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Vota por el encargo que prefieras. El DM verá los votos del grupo en vivo para preparar el tablero.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    {cityContracts.map((ct) => {
-                      const myVote = contractVotes?.[hero.id]?.contractId === ct.id;
-                      const voters = Object.values(contractVotes || {}).filter((v) => v.contractId === ct.id);
-                      return (
-                        <div
-                          key={ct.id}
-                          className={`p-3 rounded-xl border space-y-1.5 text-xs ${
-                            myVote
-                              ? 'bg-emerald-950/40 border-emerald-400'
-                              : 'bg-slate-900/85 border-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-amber-200">{ct.title}</span>
-                            <span className="text-[10px] font-bold text-sky-300 shrink-0">
-                              {ct.biomeIcon} Nv.{ct.recLevel}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-300 leading-snug line-clamp-3">
-                            {ct.summary}
-                          </div>
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <span className="text-[10px] text-emerald-300 font-bold">
-                              Recompensa: {ct.gold} MO · {ct.xp} XP {voters.length > 0 ? `· 🗳️ ${voters.length}` : ''}
-                            </span>
-                            <button
-                              onClick={async () => {
-                                try {
-                                  const res = await fetch('/api/contracts/vote', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                      heroId: hero.id,
-                                      heroName: hero.name,
-                                      contractId: ct.id,
-                                    }),
-                                  });
-                                  if (res.ok) {
-                                    const data = await res.json();
-                                    setContractVotes(data.votes || {});
-                                    showToast(`🗳️ Votaste por: ${ct.title}`);
-                                  }
-                                } catch {
-                                  // ignore
-                                }
-                              }}
-                              className={`px-3 py-1 rounded-lg font-bold text-[11px] cursor-pointer shrink-0 ${
-                                myVote
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                              }`}
-                            >
-                              {myVote ? '✓ Tu Voto' : '🗳️ Votar'}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
 
               {/* Posada y Descanso + Canje de Reputación */}
               <div className="grimoire-panel rounded-2xl p-4 space-y-2.5">
@@ -5200,74 +4907,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     </div>
                   </div>
 
-              {/* Forja de Equipo por Rareza (Exclusivo de Ciudad) */}
-              <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 border-sky-700/50">
-                <div className="text-xs font-bold uppercase tracking-wider text-sky-300">
-                  ⚒️ Herrería: Forjar Equipo por Rareza (Solo Ciudad)
-                </div>
-                <div className="space-y-2">
-                  {CRAFTING_RECIPES.filter((r) => r.onlyInCity).map((r) => {
-                    const price = calcMyPrice(r.costGold || 0, 'herreria');
-                    const hasMats = Object.entries(r.ingredients).every(
-                      ([mId, q]) => Number(hero.materials?.[mId] || 0) >= q
-                    );
-                    const canBuy = hasMats && (hero.gold || 0) >= price;
-                    return (
-                      <div key={r.id} className="p-3 rounded-xl bg-slate-900/85 border border-slate-800 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="text-amber-200">{r.name}</strong>
-                          <span className="text-[10px] font-bold text-sky-300">{r.dice}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-300">{r.effect}</p>
-                        <div className="flex flex-wrap gap-1">
-                          {Object.entries(r.ingredients).map(([mId, q]) => {
-                            const mat = getMaterialById(mId);
-                            const have = Number(hero.materials?.[mId] || 0);
-                            return (
-                              <span key={mId} className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${have >= q ? 'bg-emerald-900/60 text-emerald-200' : 'bg-rose-950/60 text-rose-300'}`}>
-                                {mat.icon} {mat.name} {have}/{q}
-                              </span>
-                            );
-                          })}
-                        </div>
-                        <button
-                          disabled={!canBuy}
-                          onClick={async () => {
-                            const nextMats = { ...(hero.materials || {}) };
-                            Object.entries(r.ingredients).forEach(([mId, q]) => {
-                              nextMats[mId] = Math.max(0, Number(nextMats[mId] || 0) - q);
-                            });
-                            await pushHeroUpdate({
-                              ...hero,
-                              gold: (hero.gold || 0) - price,
-                              materials: nextMats,
-                              inventory: [
-                                ...(hero.inventory || []),
-                                {
-                                  id: `city-eq-${Date.now()}`,
-                                  name: r.name,
-                                  type: r.type,
-                                  rarity: r.rarity,
-                                  dice: r.dice,
-                                  special: r.effect,
-                                  traits: r.effect,
-                                  equipped: false,
-                                  qty: 1,
-                                },
-                              ],
-                            });
-                            showToast(`⚒️ ¡Forjaste ${r.name} por ${price} MO!`);
-                          }}
-                          className="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-black text-[11px] cursor-pointer"
-                        >
-                          ⚒️ Forjar ({price} MO)
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Mercado: Vender Botín Sobrante para Conseguir Oro */}
               <div className="grimoire-panel rounded-2xl p-4 space-y-2 border-amber-700/50">
                 <div className="flex items-center justify-between gap-2">
@@ -5371,225 +5010,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                     </div>
                   </div>
 
-              {/* Torre del Alquimista: Mejorar Mis Hechizos (Tope = Mi Nivel de Héroe) */}
-              {getHeroUnlockedSpells(hero).length > 0 && (() => {
-                const maxAllowed = Math.min(5, Number(hero.level || 1));
-                return (
-                  <div className="grimoire-panel rounded-2xl p-4 space-y-2.5 border-cyan-600/50">
-                    <div>
-                      <div className="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                        📖 Mejorar Mis Hechizos (Tope Actual: Nv.{maxAllowed})
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Sube el nivel de tus hechizos con Oro y Materiales Arcanos. Solo puedes subirlos hasta tu Nivel de Héroe (Nv.{hero.level || 1}).
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      {getHeroUnlockedSpells(hero).map((baseSp) => {
-                        const curLvl = Number(hero.spellLevels?.[baseSp.id] || 1);
-                        const nextLvl = curLvl + 1;
-                        const tier = SPELL_UPGRADE_TIERS[nextLvl];
-                        const lockedByHeroLvl = nextLvl > maxAllowed;
-                        const goldCost = tier ? calcMyPrice(tier.gold, 'alquimista') : 0;
-                        const hasMats = tier
-                          ? Object.entries(tier.ingredients).every(
-                              ([mId, q]) => Number(hero.materials?.[mId] || 0) >= q
-                            )
-                          : false;
-                        const canUp = Boolean(tier) && !lockedByHeroLvl && hasMats && (hero.gold || 0) >= goldCost;
-
-                        return (
-                          <div key={baseSp.id} className="p-3 rounded-xl bg-slate-900/85 border border-cyan-900/50 space-y-1.5 text-xs">
-                            <div className="flex items-center justify-between gap-2">
-                              <strong className="text-cyan-200">[{baseSp.school}] {baseSp.name}</strong>
-                              <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-200 font-black text-[10px]">
-                                Nv.{curLvl}
-                              </span>
-                            </div>
-                            {tier ? (
-                              <>
-                                <div className="text-[11px] text-slate-300">
-                                  <strong>Nv.{nextLvl} ({tier.tag}):</strong> {tier.bonusText}
-                                </div>
-                                <div className="flex flex-wrap gap-1">
-                                  {Object.entries(tier.ingredients).map(([mId, q]) => {
-                                    const mat = getMaterialById(mId);
-                                    const have = Number(hero.materials?.[mId] || 0);
-                                    return (
-                                      <span
-                                        key={mId}
-                                        className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${
-                                          have >= q
-                                            ? 'bg-emerald-950/60 border-emerald-700 text-emerald-200'
-                                            : 'bg-red-950/50 border-red-800 text-red-300'
-                                        }`}
-                                      >
-                                        {mat.icon} {mat.name} {have}/{q}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                                <button
-                                  disabled={!canUp}
-                                  onClick={async () => {
-                                    if (!canUp) return;
-                                    const nextMats = { ...(hero.materials || {}) };
-                                    Object.entries(tier.ingredients).forEach(([mId, q]) => {
-                                      nextMats[mId] = Math.max(0, Number(nextMats[mId] || 0) - q);
-                                    });
-                                    await pushHeroUpdate({
-                                      ...hero,
-                                      gold: (hero.gold || 0) - goldCost,
-                                      materials: nextMats,
-                                      spellLevels: {
-                                        ...(hero.spellLevels || {}),
-                                        [baseSp.id]: nextLvl,
-                                      },
-                                    });
-                                    showToast(`📖 ¡${baseSp.name} subió a Nivel ${nextLvl} (${tier.tag})!`);
-                                  }}
-                                  className="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-slate-950 font-black text-[11px] cursor-pointer"
-                                >
-                                  {lockedByHeroLvl
-                                    ? `🔒 Requiere Nivel ${nextLvl}`
-                                    : `Subir a Nv.${nextLvl} (${goldCost} MO)`}
-                                </button>
-                              </>
-                            ) : (
-                              <div className="text-[11px] text-amber-300 font-bold">★ Maestría Máxima (Nv.5)</div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-                </div>
-              )}
-
-              {/* ==================== SECCIÓN 4: GREMIO (FAMILIARES) ==================== */}
-              {mobileCitySection === 'gremio' && (
-                <div className="space-y-4">
-              {/* Familiares de Utilidad */}
-              <div className="grimoire-panel rounded-2xl p-4 space-y-2.5">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-purple-300">
-                    🐾 Adoptar Familiar de Utilidad (1 activo por héroe)
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Acompañantes entrenados que no estorban en el tablero ni mueren en combate, pero te dan una habilidad útil en cada misión.
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  {FAMILIARS.map((fam) => {
-                    const price = calcMyPrice(fam.cost, 'gremio');
-                    const owned = hero.familiar?.id === fam.id;
-                    const minRank = fam.minRank || (fam.cost >= 300 ? 6 : fam.cost >= 240 ? 4 : fam.cost >= 190 ? 3 : 2);
-                    const lockedByRank = (hero.level || 1) < minRank;
-                    return (
-                      <div key={fam.id} className={`p-3 rounded-xl bg-slate-900/85 border space-y-1.5 text-xs ${lockedByRank ? 'border-slate-800 opacity-65' : 'border-purple-800/50'}`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-bold text-amber-200 flex items-center gap-1.5">
-                              <span>{fam.icon} {fam.name}</span>
-                              <span className={`text-[9px] px-1.5 py-0.5 rounded font-black ${lockedByRank ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'}`}>
-                                Rango {minRank}+
-                              </span>
-                            </div>
-                            {fam.stats && (
-                              <div className="text-[10px] text-sky-300 font-semibold">{fam.stats}</div>
-                            )}
-                          </div>
-                          <button
-                            disabled={owned || lockedByRank || (hero.gold || 0) < price}
-                            onClick={async () => {
-                              await pushHeroUpdate({
-                                ...hero,
-                                gold: (hero.gold || 0) - price,
-                                familiar: fam,
-                              });
-                              showToast(`${fam.icon} ¡Adoptaste a ${fam.name}!`);
-                            }}
-                            className="px-3 py-1 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-bold text-[11px] cursor-pointer shrink-0"
-                          >
-                            {owned ? '✓ Tuyo' : lockedByRank ? `🔒 Rango ${minRank}` : `Adoptar (${price} MO)`}
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-slate-200 leading-snug">
-                          <strong className="text-purple-300">Qué hace:</strong> {fam.ability || fam.effect}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-                </div>
-              )}
-
-              {/* ==================== SECCIÓN 5: BANCO DEL BASTIÓN ==================== */}
-              {mobileCitySection === 'banco' && (
-                <div className="grimoire-panel rounded-2xl p-4 space-y-3 border-amber-600/50 text-xs">
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                      🏦 Banco del Bastión (Oro Seguro)
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Guarda tu oro para protegerlo de robos en Modo Supervivencia o retirarlo cuando vayas a comprar.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-center">
-                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-                      <div className="text-[10px] text-slate-400 uppercase font-bold">En Bolsillo</div>
-                      <div className="text-base font-black text-amber-300">{hero.gold || 0} MO</div>
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-slate-900 border border-emerald-700/50">
-                      <div className="text-[10px] text-slate-400 uppercase font-bold">En Banco</div>
-                      <div className="text-base font-black text-emerald-300">{hero.bankedGold || 0} MO</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={10}
-                      step={10}
-                      value={mobileBankAmt}
-                      onChange={(e) => setMobileBankAmt(Math.max(0, Number(e.target.value) || 0))}
-                      className="w-24 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-amber-200 font-bold text-center"
-                    />
-                    <button
-                      disabled={(hero.gold || 0) <= 0 || mobileBankAmt <= 0}
-                      onClick={async () => {
-                        const amt = Math.min(hero.gold || 0, mobileBankAmt);
-                        if (amt <= 0) return;
-                        await pushHeroUpdate({
-                          ...hero,
-                          gold: (hero.gold || 0) - amt,
-                          bankedGold: (hero.bankedGold || 0) + amt,
-                        });
-                        showToast(`🏦 Depositaste ${amt} MO en el Banco.`);
-                      }}
-                      className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-black cursor-pointer"
-                    >
-                      Depositar
-                    </button>
-                    <button
-                      disabled={(hero.bankedGold || 0) <= 0 || mobileBankAmt <= 0}
-                      onClick={async () => {
-                        const amt = Math.min(hero.bankedGold || 0, mobileBankAmt);
-                        if (amt <= 0) return;
-                        await pushHeroUpdate({
-                          ...hero,
-                          gold: (hero.gold || 0) + amt,
-                          bankedGold: (hero.bankedGold || 0) - amt,
-                        });
-                        showToast(`💰 Retiraste ${amt} MO del Banco.`);
-                      }}
-                      className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-black cursor-pointer"
-                    >
-                      Retirar
-                    </button>
-                  </div>
                 </div>
               )}
             </div>

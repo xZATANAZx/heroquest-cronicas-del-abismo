@@ -110,28 +110,28 @@ const TRAP_RULES = {
     detect: 'Mente (MEN CD 12 / 14 en Supervivencia) al buscar trampas o revisar el cofre.',
     disarm: 'Agilidad (AGI CD 13 / 15 en Supervivencia — Enano/Pícaro/Cerrajero con Ventaja).',
     effect: 'Si se activa, dispara una lanza o aguja: Agilidad (AGI CD 13) o recibe 1 PC (si es aguja envenenada, queda Envenenado -1 DC Ataque).',
-    disarmMaterial: { id: 'glandula_veneno', label: '☠️ Glándula de Veneno' },
+    disarmMaterial: null,
   },
   trap_falling_rock: {
     name: 'Trampa de Bloque Cayendo',
     detect: 'Mente (MEN CD 13 / 15 en Supervivencia) buscando grietas en el techo.',
     disarm: 'Agilidad (AGI CD 13 / 15 en Supervivencia — Enano/Ingeniero con Ventaja).',
     effect: 'Cae un bloque de piedra: 3 DC de daño (no defendible), pierde el turno y la casilla queda bloqueada como Muro.',
-    disarmMaterial: { id: 'chatarra_acero', label: '⚙️ Acero Templado' },
+    disarmMaterial: null,
   },
   trap_rolling_boulder: {
     name: 'Trampa de Roca Rodante',
     detect: 'Mente (MEN CD 13) notando surcos profundos en las losas del pasillo.',
     disarm: 'Agilidad (AGI CD 14) trabando el mecanismo del muro.',
     effect: 'Cae una roca colosal (3 DC no defendible y pierde el turno). En cada turno de Zargon avanza 1d6 casillas en línea recta: toda miniatura arrollada sufre 5 DC no defendibles.',
-    disarmMaterial: { id: 'chatarra_acero', label: '⚙️ Acero Templado' },
+    disarmMaterial: null,
   },
   trap_pendulum_axe: {
     name: 'Trampa de Hacha Pendular',
     detect: 'Mente (MEN CD 12) observando ranuras ocultas en el techo.',
     disarm: 'Agilidad (AGI CD 13 — Enano/Pícaro con Ventaja).',
     effect: 'Un péndulo de acero barre 2 casillas en línea: todo héroe en su trayectoria sufre 2 DC defendibles y la trampa queda desactivada.',
-    disarmMaterial: { id: 'chatarra_acero', label: '⚙️ Acero Templado' },
+    disarmMaterial: null,
   },
 };
 
@@ -4226,7 +4226,7 @@ export default function TacticalBoard({
                             </button>
                           </div>
                         )}
-                        {tr.rewardMaterial && onSendMaterialToHero && heroes.length > 0 && (
+                        {false && tr.rewardMaterial && onSendMaterialToHero && heroes.length > 0 && (
                           <div className="pt-1.5 flex flex-wrap items-center gap-1.5 border-t border-white/10">
                             <select
                               value={effectiveHeroId}

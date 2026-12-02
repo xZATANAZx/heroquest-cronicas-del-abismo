@@ -654,7 +654,7 @@ export default function CityHubPanel({
               <Building2 className="w-6 h-6 text-amber-400" /> El Bastión de los Héroes (Ciudad Viva y Crafteo)
             </h2>
             <p className="text-xs text-stone-400 mt-0.5">
-              Descansa, fabrica pociones/bombas/runas, mejora artefactos, contrata seguidores y elige contratos del Tablón.
+              Descansa en la Posada, equipa armas y pociones por Nivel en Herrería/Alquimia, o visita el Templo.
             </p>
           </div>
 
@@ -722,21 +722,6 @@ export default function CityHubPanel({
             )}
           </div>
 
-          {activeHero && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-700 text-amber-300">
-                🏦 Banco: <strong>{activeHero.bankedGold || 0} MO</strong>
-              </span>
-              {activeHero.debt > 0 && (
-                <span className="px-2.5 py-1 rounded-lg bg-red-950/60 border border-red-700 text-red-300">
-                  Deuda: <strong>{activeHero.debt} MO</strong>
-                </span>
-              )}
-              <span className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-700 text-emerald-300">
-                🛠️ Profesión: <strong>{activeHero.professionName || 'Sin elegir'}</strong>
-              </span>
-            </div>
-          )}
         </div>
 
         {/* Regla del Modo Activo */}
@@ -748,8 +733,8 @@ export default function CityHubPanel({
       </div>
 
       {/* Navegación de los 6 Distritos */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        {CITY_DISTRICTS.map((d) => {
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {CITY_DISTRICTS.filter((d) => ['taberna', 'herreria', 'alquimista', 'templo'].includes(d.id)).map((d) => {
           const locked = fame < d.fameRequired;
           const active = activeDistrict === d.id;
           return (
@@ -954,79 +939,6 @@ export default function CityHubPanel({
             </div>
           </div>
 
-          {/* Tablón de Contratos Procedurales */}
-          <div className="grimoire-panel rounded-2xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="font-display text-xl font-bold text-amber-300 flex items-center gap-2">
-                  <ScrollText className="w-5 h-5" /> Tablón de Contratos (3 Misiones Procedurales)
-                </h3>
-                <p className="text-xs text-stone-400">
-                  Acepta cualquier contrato para cargarlo directamente en el Tablero Táctico 2D con mapa, Salas de Peligro y Contadores de Zargon.
-                </p>
-              </div>
-              <button
-                onClick={() => setContracts(generateContractBoard(partyLevel, partySize, nemeses))}
-                className="px-3.5 py-2 rounded-xl bg-stone-900 border border-stone-700 hover:border-amber-500 text-xs font-bold text-amber-200 flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" /> Renovar Contratos
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {contracts.map((q) => {
-                const voters = Object.values(contractVotes || {}).filter((v) => v.contractId === q.id);
-                const maxVotes = Math.max(
-                  0,
-                  ...contracts.map(
-                    (c) => Object.values(contractVotes || {}).filter((v) => v.contractId === c.id).length
-                  )
-                );
-                const isWinner = voters.length > 0 && voters.length === maxVotes;
-                return (
-                <div
-                  key={q.id}
-                  className={`p-4 rounded-2xl bg-stone-950/80 border flex flex-col justify-between gap-3 ${
-                    isWinner
-                      ? 'border-emerald-400 ring-2 ring-emerald-500/40 shadow-xl'
-                      : 'border-amber-800/40'
-                  }`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
-                      <span className={`px-2 py-0.5 rounded border ${q.biome.badgeColor}`}>
-                        {q.biome.icon} {q.biome.name}
-                      </span>
-                      <span className="text-amber-400">Nv.{q.partyLevel}</span>
-                    </div>
-                    {voters.length > 0 && (
-                      <div className="px-2.5 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/50 text-[11px] text-emerald-200 font-bold">
-                        🗳️ {voters.length} voto{voters.length > 1 ? 's' : ''}: {voters.map((v) => v.heroName).join(', ')}
-                        {isWinner && ' 🏆'}
-                      </div>
-                    )}
-                    <h4 className="font-display font-bold text-base text-amber-100">{q.title}</h4>
-                    <p className="text-xs text-stone-300">
-                      <strong>{q.plot.icon} {q.plot.name}:</strong> {q.plot.objective}
-                    </p>
-                    <div className="text-[11px] text-purple-200 bg-purple-950/30 border border-purple-800/40 rounded-lg p-2">
-                      <strong>Jefe:</strong> {q.bossName}
-                    </div>
-                    <div className="text-[11px] text-emerald-300">
-                      Recompensa: <strong>+{q.rewards.xp} XP</strong> · <strong>+{q.rewards.gold} MO</strong> · +{q.rewards.fame} Fama
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => onLaunchProceduralQuest && onLaunchProceduralQuest(q)}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-red-700 hover:from-amber-500 hover:to-red-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5" /> Aceptar y Lanzar al Tablero
-                  </button>
-                </div>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
 
@@ -1034,527 +946,99 @@ export default function CityHubPanel({
       {/* DISTRITO 2 (HERRERÍA: Forja, Equipo, Armería, Artefactos, Reciclaje) */}
       {/* Y DISTRITO 3 (TORRE ALQUIMISTA: Pociones, Venenos, Runas, Experimentos) */}
       {/* ==================================================================== */}
-      {(activeDistrict === 'herreria' || activeDistrict === 'alquimista') && (() => {
-        const isHerreria = activeDistrict === 'herreria';
-        const allowedBranchIds = isHerreria ? ['forja', 'equipo'] : ['alquimia', 'arcano'];
-        const activeBranchId = allowedBranchIds.includes(craftBranch) ? craftBranch : allowedBranchIds[0];
-        const visibleBranches = MATERIAL_BRANCHES.filter((b) => allowedBranchIds.includes(b.id));
-        const visibleMaterials = MATERIALS_CATALOG.filter((m) =>
-          isHerreria
-            ? m.branch === 'forja' || m.id === 'gema_abismal' || m.id === 'polvo_runico'
-            : m.branch === 'alquimia' || m.branch === 'arcano'
-        );
-
-        return (
-        <div className="space-y-6">
-          {/* Bolsa Digital de Materiales del Distrito + Botón DM para otorgar */}
-          {activeHero && (
-            <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-display text-base font-bold text-amber-300">
-                  🎒 Materiales de {isHerreria ? 'Forja y Herrería' : 'Alquimia y Arcano'} — {activeHero.name}
-                </h3>
-                <div className="flex gap-1.5">
-                  {visibleBranches.map((b) => (
-                    <button
-                      key={b.id}
-                      onClick={() => setCraftBranch(b.id)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                        activeBranchId === b.id
-                          ? 'bg-amber-600 text-black border-amber-300'
-                          : 'bg-stone-900 border-stone-700 text-stone-300'
-                      }`}
-                    >
-                      {b.icon} {b.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-                {visibleMaterials.map((m) => {
-                  const qty = getHeroMatQty(activeHero, m.id);
-                  return (
-                    <div
-                      key={m.id}
-                      className={`p-2.5 rounded-xl border text-xs flex flex-col justify-between gap-1 ${
-                        qty > 0
-                          ? 'bg-stone-900/90 border-amber-700/60'
-                          : 'bg-stone-950/60 border-stone-800/80 opacity-70'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-stone-100">
-                          {m.icon} {m.name}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-black/50 text-amber-300 font-black">
-                          ×{qty}
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => giveQuickMaterial(m.id)}
-                        className="text-[10px] py-0.5 rounded bg-stone-800 hover:bg-amber-700 hover:text-black text-stone-300 font-bold cursor-pointer"
-                      >
-                        +1 DM
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Recetas Exclusivas del Distrito */}
-          <div className="grimoire-panel rounded-2xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-xl font-bold text-amber-300 flex items-center gap-2">
-                {isHerreria ? <Hammer className="w-5 h-5" /> : <FlaskConical className="w-5 h-5" />}
-                {isHerreria ? 'Yunque de Forja' : 'Alambique y Mesa Arcana'} —{' '}
-                {MATERIAL_BRANCHES.find((b) => b.id === activeBranchId)?.name}
-              </h3>
-              {!isHerreria && (
-                <button
-                  onClick={() => setTonicRollResult(rollTonicSideEffect())}
-                  className="px-3 py-1.5 rounded-lg bg-purple-950/60 border border-purple-700 text-purple-200 text-xs font-bold cursor-pointer"
+      {activeDistrict === 'herreria' && activeHero && (
+        <div className="grimoire-panel rounded-2xl p-5 space-y-3">
+          <h3 className="font-display text-lg font-bold text-amber-300">
+            ⚔️ Armería del Bastión (Armas, Armaduras y Accesorios por Nivel)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[520px] overflow-y-auto pr-1">
+            {EQUIPMENT_CATALOG.filter((e) => e.price > 0).map((e) => {
+              const price = calcPrice(e.price, 'herreria');
+              const lvlReq = checkItemLevelRequirement(e, activeHero);
+              return (
+                <div
+                  key={e.id}
+                  className={`p-2.5 rounded-xl bg-stone-900/80 border flex items-center justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
                 >
-                  🧪 Tirar Efecto Secundario de Tónico (1d6)
-                </button>
-              )}
-            </div>
-
-            {!isHerreria && tonicRollResult && (
-              <div className="p-3 rounded-xl bg-purple-950/40 border border-purple-500/60 text-xs text-purple-100">
-                <strong>Resultado Tónico (d6 = {tonicRollResult.roll}) — {tonicRollResult.title}:</strong>{' '}
-                {tonicRollResult.effect}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {CRAFTING_RECIPES.filter((r) => r.branch === activeBranchId).map((r) => {
-                const canCraft = hasRecipeIngredients(activeHero, r);
-                const price = calcPrice(r.costGold, activeDistrict);
-                return (
-                  <div
-                    key={r.id}
-                    className="p-4 rounded-2xl bg-stone-950/80 border border-stone-800 flex flex-col justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display font-bold text-sm text-amber-200">{r.name}</span>
-                        <span className="px-2 py-0.5 rounded bg-stone-800 text-emerald-300 font-bold whitespace-nowrap">
-                          {r.dice}
-                        </span>
-                      </div>
-                      <p className="text-stone-300 leading-relaxed">{r.effect}</p>
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {Object.entries(r.ingredients).map(([mId, qty]) => {
-                          const mat = getMaterialById(mId);
-                          const have = getHeroMatQty(activeHero, mId);
-                          return (
-                            <span
-                              key={mId}
-                              className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
-                                have >= qty
-                                  ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-200'
-                                  : 'bg-red-950/40 border-red-800/50 text-red-300'
-                              }`}
-                            >
-                              {mat.icon} {mat.name} {have}/{qty}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handleCraftRecipe(r, activeDistrict)}
-                      disabled={!activeHero || !canCraft || r.id === 'rec_mejora_artefacto'}
-                      className="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-black font-bold cursor-pointer"
-                    >
-                      {r.id === 'rec_mejora_artefacto'
-                        ? 'Usar Nivelación Abajo'
-                        : `Fabricar (${price} MO)`}
-                    </button>
+                  <div>
+                    <strong className="text-stone-100">{e.name}</strong>{' '}
+                    <span className="text-emerald-300">({e.dice})</span>{' '}
+                    <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
+                      {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
+                    </span>
+                    <div className="text-[11px] text-stone-400">{e.traits}</div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Herrería: Nivelación de Artefactos (Nv.1 -> Nv.5) + Armería */}
-          {activeDistrict === 'herreria' && activeHero && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-                <h3 className="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-orange-400" /> Nivelación de Artefactos (Nv.1 → Nv.5)
-                </h3>
-                <p className="text-xs text-stone-400">
-                  Mejora cualquier arma, armadura o reliquia de {activeHero.name} usando 1 💎 Gema Abismal + 2 ⚙️ Acero + 1 ✨ Polvo Rúnico.
-                </p>
-                <div className="flex gap-2">
-                  <select
-                    value={upgradeItemId}
-                    onChange={(e) => setUpgradeItemId(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-xs text-stone-100"
-                  >
-                    <option value="">-- Elige un objeto del inventario --</option>
-                    {(activeHero.inventory || []).map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.name} (Nv.{it.artifactLevel || 1})
-                      </option>
-                    ))}
-                  </select>
                   <button
-                    onClick={handleUpgradeArtifact}
-                    disabled={!upgradeItemId}
-                    className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-40 text-black font-bold text-xs cursor-pointer"
+                    disabled={!lvlReq.ok}
+                    onClick={() => handleBuyGear({ ...e, minLevel: lvlReq.minLevel })}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-black font-bold whitespace-nowrap cursor-pointer"
                   >
-                    Subir Nivel
+                    {lvlReq.ok ? `${price} MO` : `🔒 Nv.${lvlReq.minLevel}`}
                   </button>
                 </div>
-                <div className="space-y-1 text-[11px] text-stone-300 bg-stone-950/70 p-3 rounded-xl border border-stone-800">
-                  {Object.values(ARTIFACT_LEVEL_BONUSES).map((txt, i) => (
-                    <div key={i}>• {txt}</div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Armería Estándar */}
-              <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-                <h3 className="font-display text-lg font-bold text-amber-300">
-                  ⚔️ Armería del Bastión
-                </h3>
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                  {EQUIPMENT_CATALOG.filter((e) => e.price > 0).map((e) => {
-                    const price = calcPrice(e.price, 'herreria');
-                    const lvlReq = checkItemLevelRequirement(e, activeHero);
-                    return (
-                      <div
-                        key={e.id}
-                        className={`p-2.5 rounded-xl bg-stone-900/80 border flex items-center justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
-                      >
-                        <div>
-                          <strong className="text-stone-100">{e.name}</strong>{' '}
-                          <span className="text-emerald-300">({e.dice})</span>{' '}
-                          <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
-                            {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
-                          </span>
-                          <div className="text-[11px] text-stone-400">{e.traits}</div>
-                        </div>
-                        <button
-                          disabled={!lvlReq.ok}
-                          onClick={() => handleBuyGear({ ...e, minLevel: lvlReq.minLevel })}
-                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-black font-bold whitespace-nowrap cursor-pointer"
-                        >
-                          {lvlReq.ok ? `${price} MO` : `🔒 Nv.${lvlReq.minLevel}`}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              {/* Reciclaje / Desmantelar Equipo Viejo en Materiales */}
-              <div className="lg:col-span-2 grimoire-panel rounded-2xl p-5 space-y-3 border-emerald-700/40">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-display text-lg font-bold text-emerald-300">
-                    ♻️ Reciclar / Desmantelar Equipo de {activeHero.name}
-                  </h3>
-                  <span className="text-[11px] text-slate-400">
-                    Desarma armas o armaduras que ya no uses para recuperar Acero, Polvo Rúnico o Gemas
-                  </span>
-                </div>
-                {(activeHero.inventory || []).filter((it) => !it.equipped && ['Arma', 'Armadura', 'Artefacto', 'Accesorio'].includes(it.type)).length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">
-                    No tienes equipo sin equipar en la mochila para desmantelar (desequipa primero si deseas reciclar algo).
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {(activeHero.inventory || [])
-                      .filter((it) => !it.equipped && ['Arma', 'Armadura', 'Artefacto', 'Accesorio'].includes(it.type))
-                      .map((it) => {
-                        const rar = `${it.rarity || 'comun'}`.toLowerCase();
-                        const preview =
-                          rar === 'epico' || rar === 'legendario'
-                            ? '+3 Acero, +2 Polvo, +1 Gema'
-                            : rar === 'raro'
-                            ? '+2 Acero, +1 Polvo Rúnico'
-                            : rar === 'poco_comun'
-                            ? '+2 Acero, +1 Aceite'
-                            : '+1 Acero Templado';
-                        return (
-                          <div
-                            key={it.id}
-                            className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-100 truncate">{it.name}</div>
-                              <div className="text-[10px] text-emerald-300">Recicla: {preview}</div>
-                            </div>
-                            <button
-                              onClick={() => handleSalvageGear(it)}
-                              className="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer shrink-0"
-                            >
-                              ♻️ Desmantelar
-                            </button>
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Alquimista: Mejora de Hechizos (Tope = Nivel del Héroe, máx. Nv.5) */}
-          {activeDistrict === 'alquimista' && activeHero && (() => {
-            const heroSpells = getHeroUnlockedSpells(activeHero);
-            if (heroSpells.length === 0) return null;
-            const maxAllowed = Math.min(5, Number(activeHero.level || 1));
-            return (
-              <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-cyan-700/50">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-cyan-300 flex items-center gap-2">
-                      📖 Mejora de Hechizos de {activeHero.name} (Tope Actual: Nv.{maxAllowed})
-                    </h3>
-                    <p className="text-xs text-stone-400">
-                      Mejora tus hechizos con Oro y Materiales Arcanos. Nunca puedes subir un hechizo por encima de tu Nivel de Héroe (Nv.{activeHero.level || 1}).
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {heroSpells.map((baseSp) => {
-                    const curLvl = Number(activeHero.spellLevels?.[baseSp.id] || 1);
-                    const spView = getUpgradedSpellView(baseSp, curLvl);
-                    const nextLvl = curLvl + 1;
-                    const tier = SPELL_UPGRADE_TIERS[nextLvl];
-                    const lockedByHeroLvl = nextLvl > maxAllowed;
-                    const goldCost = tier ? calcPrice(tier.gold, 'alquimista') : 0;
-                    const hasMats = tier
-                      ? Object.entries(tier.ingredients).every(
-                          ([mId, q]) => getHeroMatQty(activeHero, mId) >= q
-                        )
-                      : false;
-                    const canUpgrade = Boolean(tier) && !lockedByHeroLvl && hasMats && (activeHero.gold || 0) >= goldCost;
-
-                    return (
-                      <div
-                        key={baseSp.id}
-                        className="p-3.5 rounded-xl bg-stone-950/85 border border-cyan-900/50 flex flex-col justify-between gap-2.5 text-xs"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <strong className="text-cyan-200">{spView.name}</strong>
-                            <span className="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-600/60 text-cyan-200 font-black text-[10px]">
-                              Nv.{curLvl} {curLvl > 1 ? `· ${spView.upgradeTag}` : ''}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-amber-300 font-semibold">
-                            Escuela: {spView.school}
-                            {spView.effectiveDice > 0 ? ` · ${spView.effectiveDice} DC` : ''}
-                            {spView.effectiveHealPC > 0 ? ` · +${spView.effectiveHealPC} PC` : ''}
-                            {spView.effectiveHealPM > 0 ? ` · +${spView.effectiveHealPM} PM` : ''}
-                          </div>
-                          {spView.upgradeBonusText && (
-                            <div className="text-[10px] text-emerald-300">✓ {spView.upgradeBonusText}</div>
-                          )}
-                          {tier ? (
-                            <div className="pt-1 space-y-1">
-                              <div className="text-[10px] text-stone-300">
-                                <strong>Siguiente (Nv.{nextLvl} · {tier.tag}):</strong> {tier.bonusText}
-                              </div>
-                              <div className="flex flex-wrap gap-1">
-                                {Object.entries(tier.ingredients).map(([mId, q]) => {
-                                  const mat = getMaterialById(mId);
-                                  const have = getHeroMatQty(activeHero, mId);
-                                  return (
-                                    <span
-                                      key={mId}
-                                      className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${
-                                        have >= q
-                                          ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-200'
-                                          : 'bg-red-950/40 border-red-800/50 text-red-300'
-                                      }`}
-                                    >
-                                      {mat.icon} {mat.name} {have}/{q}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-[10px] text-amber-300 font-bold pt-1">
-                              ★ Maestría Máxima (Nv.5) alcanzada
-                            </div>
-                          )}
-                        </div>
-
-                        {tier && (
-                          <button
-                            disabled={!canUpgrade}
-                            onClick={() => {
-                              if (!canUpgrade) return;
-                              updateHeroById(activeHero.id, (h) => {
-                                const nextMats = { ...(h.materials || {}) };
-                                Object.entries(tier.ingredients).forEach(([mId, q]) => {
-                                  nextMats[mId] = Math.max(0, Number(nextMats[mId] || 0) - q);
-                                });
-                                return {
-                                  ...h,
-                                  gold: (h.gold || 0) - goldCost,
-                                  materials: nextMats,
-                                  spellLevels: {
-                                    ...(h.spellLevels || {}),
-                                    [baseSp.id]: nextLvl,
-                                  },
-                                };
-                              });
-                              showToast(`📖 ¡${baseSp.name} de ${activeHero.name} subió a Nivel ${nextLvl} (${tier.tag})!`);
-                            }}
-                            className="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-slate-950 font-black text-[11px] cursor-pointer"
-                          >
-                            {lockedByHeroLvl
-                              ? `🔒 Requiere Héroe Nivel ${nextLvl}`
-                              : `Subir a Nv.${nextLvl} (${goldCost} MO)`}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Alquimista: Botica Oficial de Alquimia (Cartas Oficiales HQ-D20 v2) */}
-          {activeDistrict === 'alquimista' && activeHero && (
-            <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-emerald-700/40">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-lg font-bold text-emerald-300 flex items-center gap-2">
-                    <FlaskConical className="w-5 h-5" /> Botica Oficial de Alquimia ({OFFICIAL_ALCHEMY_DECK.length} Pociones)
-                  </h3>
-                  <p className="text-xs text-stone-400">
-                    Pociones oficiales de HeroQuest adaptadas a HQ-D20 v2. Se envían directo a la mochila de {activeHero.name}.
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
-                {OFFICIAL_ALCHEMY_DECK.map((pot) => {
-                  const price = calcPrice(pot.price || 150, 'alquimista');
-                  const lvlReq = checkItemLevelRequirement(pot, activeHero);
-                  return (
-                    <div
-                      key={pot.id}
-                      className={`p-3 rounded-xl bg-stone-950/80 border flex flex-col justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-emerald-200">{pot.name}</span>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
-                              {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
-                            </span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-bold whitespace-nowrap">
-                              {pot.dice || '1 uso'}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-[11px] text-stone-300 leading-snug">{pot.text}</p>
-                      </div>
-                      <button
-                        disabled={!lvlReq.ok}
-                        onClick={() =>
-                          handleBuyGear({
-                            name: pot.name,
-                            type: 'Poción',
-                            dice: pot.dice || '1 uso',
-                            traits: pot.text,
-                            price: pot.price || 150,
-                            minLevel: lvlReq.minLevel,
-                          })
-                        }
-                        className="w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-[11px] cursor-pointer"
-                      >
-                        {lvlReq.ok ? `Comprar (${price} MO)` : `🔒 Requiere Nivel ${lvlReq.minLevel}`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Alquimista: Mezcla Experimental */}
-          {activeDistrict === 'alquimista' && activeHero && (
-            <div className="grimoire-panel rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 className="font-display text-lg font-bold text-purple-300 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5" /> Mezcla Experimental (Combina 2–3 Materiales + Arcano d20)
-                </h3>
-                <p className="text-xs text-stone-400">
-                  Experimenta sin receta: selecciona 2 o 3 materiales que tenga el héroe, introduce su tirada total de Arcano (d20 + INT) y descubre pociones raras o desastres divertidos.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {MATERIALS_CATALOG.filter((m) => getHeroMatQty(activeHero, m.id) > 0).map((m) => {
-                  const selected = expSelectedMats.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      onClick={() => {
-                        if (selected) {
-                          setExpSelectedMats((prev) => prev.filter((id) => id !== m.id));
-                        } else if (expSelectedMats.length < 3) {
-                          setExpSelectedMats((prev) => [...prev, m.id]);
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                        selected
-                          ? 'bg-purple-600 text-white border-purple-300'
-                          : 'bg-stone-900 border-stone-700 text-stone-300'
-                      }`}
-                    >
-                      {m.icon} {m.name} (×{getHeroMatQty(activeHero, m.id)})
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="text-xs text-stone-300 flex items-center gap-2">
-                  Tirada Arcano (d20 + Mod):
-                  <input
-                    type="number"
-                    min="1"
-                    max="30"
-                    value={expArcanaRoll}
-                    onChange={(e) => setExpArcanaRoll(Number(e.target.value))}
-                    className="w-20 px-2.5 py-1.5 rounded-lg bg-stone-950 border border-stone-700 text-amber-300 font-bold"
-                  />
-                </label>
-                <button
-                  onClick={handleExperimentalMix}
-                  disabled={expSelectedMats.length < 2}
-                  className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-bold text-xs cursor-pointer"
-                >
-                  🧪 Mezclar ({expSelectedMats.length}/3 ingredientes)
-                </button>
-              </div>
-
-              {expResult && (
-                <div className="p-4 rounded-xl bg-purple-950/40 border border-purple-500/60 text-xs space-y-1">
-                  <div className="font-display font-bold text-base text-amber-200">
-                    {expResult.title} (Total Arcano: {expResult.totalRoll})
-                  </div>
-                  <p className="text-stone-200">{expResult.text}</p>
-                </div>
-              )}
-            </div>
-          )}
+              );
+            })}
+          </div>
         </div>
-        );
-      })()}
+      )}
+
+      {activeDistrict === 'alquimista' && activeHero && (
+        <div className="grimoire-panel rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+            <div>
+              <h3 className="font-display text-lg font-bold text-emerald-300 flex items-center gap-2">
+                <FlaskConical className="w-5 h-5" /> Botica Oficial de Alquimia ({OFFICIAL_ALCHEMY_DECK.length} Pociones por Nivel)
+              </h3>
+              <p className="text-xs text-stone-400">
+                Compra pociones acordes al nivel de {activeHero.name}. Se añaden directo a su mochila.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[520px] overflow-y-auto pr-1">
+            {OFFICIAL_ALCHEMY_DECK.map((pot) => {
+              const price = calcPrice(pot.price || 150, 'alquimista');
+              const lvlReq = checkItemLevelRequirement(pot, activeHero);
+              return (
+                <div
+                  key={pot.id}
+                  className={`p-3 rounded-xl bg-stone-950/80 border flex flex-col justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-200">{pot.name}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
+                          {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-bold whitespace-nowrap">
+                          {pot.dice || '1 uso'}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-stone-300 leading-snug">{pot.text}</p>
+                  </div>
+                  <button
+                    disabled={!lvlReq.ok}
+                    onClick={() =>
+                      handleBuyGear({
+                        name: pot.name,
+                        type: 'Poción',
+                        dice: pot.dice || '1 uso',
+                        traits: pot.text,
+                        price: pot.price || 150,
+                        minLevel: lvlReq.minLevel,
+                      })
+                    }
+                    className="w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-[11px] cursor-pointer"
+                  >
+                    {lvlReq.ok ? `Comprar (${price} MO)` : `🔒 Requiere Nivel ${lvlReq.minLevel}`}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ==================================================================== */}
       {/* DISTRITO 4: EL TEMPLO (RESURRECCIÓN Y CICATRICES DE BATALLA — FETENQUEST) */}
@@ -1625,195 +1109,6 @@ export default function CityHubPanel({
         </div>
       )}
 
-      {/* ==================================================================== */}
-      {/* DISTRITO 5: GREMIO, PROFESIONES, SEGUIDORES ÚNICOS Y FAMILIARES     */}
-      {/* ==================================================================== */}
-      {activeDistrict === 'gremio' && (
-        <div className="space-y-6">
-          {/* Profesiones */}
-          <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-            <h3 className="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
-              <Briefcase className="w-5 h-5" /> Profesiones del Gremio (1 por Héroe: -20% Ciudad + Bono en Mazmorra)
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-              {PROFESSIONS.map((p) => {
-                const chosen = activeHero?.professionId === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => handleSelectProfession(p)}
-                    disabled={!activeHero}
-                    className={`p-3.5 rounded-xl border text-left text-xs transition cursor-pointer ${
-                      chosen
-                        ? 'bg-emerald-950/40 border-emerald-400'
-                        : 'bg-stone-950/80 border-stone-800 hover:border-amber-500'
-                    }`}
-                  >
-                    <div className="font-bold text-amber-200 flex items-center justify-between">
-                      <span>{p.icon} {p.name}</span>
-                      {chosen && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-                    </div>
-                    <p className="text-emerald-300 mt-1">{p.cityBonus}</p>
-                    <p className="text-stone-400 mt-1">{p.dungeonBonus}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Seguidores Únicos por Fama + Familiares */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-              <h3 className="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
-                <Users className="w-5 h-5" /> Seguidores Únicos (Desbloqueados por Fama)
-              </h3>
-              <div className="space-y-2.5">
-                {UNIQUE_FOLLOWERS.map((fol) => {
-                  const locked = fame < fol.fameRequired;
-                  const price = calcPrice(fol.hireCost, 'gremio');
-                  return (
-                    <div
-                      key={fol.id}
-                      className={`p-3.5 rounded-xl border text-xs flex flex-col gap-2 ${
-                        locked ? 'bg-stone-950/40 border-stone-800 opacity-60' : 'bg-stone-900/80 border-amber-800/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <div className="font-bold text-amber-200">{fol.name} · {fol.role}</div>
-                          <div className="text-[11px] text-sky-300">{fol.stats}</div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded bg-stone-950 text-amber-400 font-bold">
-                          ⭐ Fama {fol.fameRequired}
-                        </span>
-                      </div>
-                      <p className="text-stone-300">{fol.ability}</p>
-                      <button
-                        onClick={() => handleRecruitFollower(fol)}
-                        disabled={locked || !activeHero}
-                        className="py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-black font-bold cursor-pointer"
-                      >
-                        {locked ? `Requiere Fama ${fol.fameRequired}` : `Reclutar (${price} MO)`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              {/* Familiares */}
-              <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-                <h3 className="font-display text-lg font-bold text-purple-300">
-                  🦉 Familiares de Utilidad (1 por Héroe)
-                </h3>
-                <div className="space-y-2">
-                  {FAMILIARS.map((fam) => {
-                    const price = calcPrice(fam.cost, 'gremio');
-                    return (
-                      <div
-                        key={fam.id}
-                        className="p-3 rounded-xl bg-stone-900/80 border border-stone-800 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div>
-                          <div className="font-bold text-purple-200">{fam.icon} {fam.name}</div>
-                          <div className="text-stone-400">{fam.ability}</div>
-                        </div>
-                        <button
-                          onClick={() => handleAdoptFamiliar(fam)}
-                          disabled={!activeHero}
-                          className="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-bold whitespace-nowrap cursor-pointer"
-                        >
-                          {price} MO
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Mercenarios Clásicos */}
-              <div className="grimoire-panel rounded-2xl p-5 space-y-2">
-                <h4 className="font-display text-sm font-bold text-stone-200 flex items-center gap-1.5">
-                  <Shield className="w-4 h-4 text-amber-400" /> Mercenarios Clásicos del Cuartel
-                </h4>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                  {MERCENARIES.map((m) => (
-                    <div key={m.id} className="p-2 rounded-lg bg-stone-900/80 border border-stone-800 text-xs flex justify-between">
-                      <div>
-                        <strong className="text-stone-100">{m.name}</strong>
-                        <span className="text-stone-400 ml-1.5">Mov {m.mov} · At {m.at} · Def {m.def} · PC {m.pc}</span>
-                      </div>
-                      <span className="text-amber-400 font-bold">{calcPrice(m.cost, 'gremio')} MO</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ==================================================================== */}
-      {/* DISTRITO 6: BANCO IMPERIAL (SOLO DEPÓSITO Y RETIRO — SIN PRESTAMISTA) */}
-      {/* ==================================================================== */}
-      {activeDistrict === 'banco' && activeHero && (
-        <div className="grimoire-panel rounded-2xl p-6 space-y-4 max-w-2xl">
-          <h3 className="font-display text-xl font-bold text-amber-300 flex items-center gap-2">
-            <Landmark className="w-5 h-5" /> Banco Imperial (Bóveda Segura)
-          </h3>
-          <p className="text-xs text-stone-300 leading-relaxed">
-            Guarda aquí tu oro sobrante: el oro en la Bóveda está 100% protegido contra robos y nunca se pierde si caes en la mazmorra.
-          </p>
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <div className="p-3 rounded-xl bg-stone-900 border border-stone-800">
-              <div className="text-[10px] text-stone-400 uppercase">En Bolsillo</div>
-              <div className="font-display text-xl font-bold text-amber-300">{activeHero.gold || 0} MO</div>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-950/30 border border-emerald-800/60">
-              <div className="text-[10px] text-emerald-300 uppercase">En Bóveda</div>
-              <div className="font-display text-xl font-bold text-emerald-300">{activeHero.bankedGold || 0} MO</div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="number"
-              min="10"
-              step="10"
-              value={bankAmount}
-              onChange={(e) => setBankAmount(Number(e.target.value))}
-              className="w-32 px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-sm text-amber-200 font-bold"
-            />
-            <button
-              onClick={handleBankDeposit}
-              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs cursor-pointer"
-            >
-              Depositar en Bóveda
-            </button>
-            <button
-              onClick={handleBankWithdraw}
-              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-black font-bold text-xs cursor-pointer"
-            >
-              Retirar a Bolsillo
-            </button>
-          </div>
-
-          <div className="pt-3 border-t border-stone-800 space-y-2">
-            <div className="text-[11px] font-black uppercase text-amber-300">
-              📖 Referencia Rápida: Propiedades Especiales de Armas y Armaduras
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-              {FQ_WEAPON_PROPERTIES_GLOSSARY.map((gp) => (
-                <div key={gp.tag} className="p-2.5 rounded-xl bg-stone-950/80 border border-stone-800">
-                  <strong className="text-amber-200">{gp.icon} {gp.tag}:</strong>{' '}
-                  <span className="text-stone-300">{gp.desc}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
