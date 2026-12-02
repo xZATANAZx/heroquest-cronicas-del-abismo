@@ -34,7 +34,7 @@ export const TRAVEL_ENCOUNTERS = [
         skillCheck: 'Agilidad (AGI) CD 13',
         success: {
           text: '¡Escape de película! Saltan al carro de heno y se pierden en la niebla sin pagar un cobre, llevándose de paso una botella de aceite fino de la cocina.',
-          materialId: 'aceite_alquitran',
+          gold: 30,
         },
         fail: {
           text: 'Alguien se tropieza en el marco de la ventana y los guardias les reparten golpes y arrebatan monedas en la huida (-1 PC y -15 MO a cada héroe).',
@@ -49,7 +49,7 @@ export const TRAVEL_ENCOUNTERS = [
         success: {
           text: 'El grupo traga saliva y paga los destrozos (-15 MO cada uno) mientras miran con furia al culpable. El tabernero, agradecido por la rapidez, les regala raciones calientes.',
           goldPerHero: -15,
-          materialId: 'racion_mazmorra',
+          gold: 30,
         },
       },
     ],
@@ -71,7 +71,7 @@ export const TRAVEL_ENCOUNTERS = [
           outcome: {
             text: '¡Los ojos de la efigie arden en dorado! Un nicho oculto se abre entregando polvo arcano antiguo y claridad mental para todo el grupo.',
             pmDelta: 2,
-            materialId: 'polvo_runico',
+            gold: 30,
           },
         },
         {
@@ -99,9 +99,9 @@ export const TRAVEL_ENCOUNTERS = [
         label: '🧠 Resolver el acertijo de la estatua (MEN CD 13 o responder en mesa)',
         skillCheck: 'Mente (MEN) CD 13',
         success: {
-          text: '¡Los ojos de la efigie arden en dorado! Un nicho oculto se abre entregando polvo arcano antiguo y una bendición mental (+2 PM y +1 Polvo Rúnico para cada héroe).',
+          text: '¡Los ojos de la efigie arden en dorado! Un nicho oculto se abre entregando una bendición mental y monedas antiguas (+2 PM y +30 MO para cada héroe).',
           pmDelta: 2,
-          materialId: 'polvo_runico',
+          gold: 30,
         },
         fail: {
           text: 'La respuesta retumba equivocada. Una descarga helada recorre el puente (-1 PC y -1 PM a todos) antes de que las rejas cedan.',
@@ -114,9 +114,9 @@ export const TRAVEL_ENCOUNTERS = [
         label: '💪 Forzar el mecanismo lateral del puente a golpes (FUE CD 14)',
         skillCheck: 'Fuerza (FUE) CD 14',
         success: {
-          text: '¡Cruje la piedra milenaria! Desprenden un bloque incrustado con acero antiguo y cruzan triunfantes (+15 MO y +1 Acero Templado).',
+          text: '¡Cruje la piedra milenaria! Desprenden un bloque incrustado con gemas antiguas y cruzan triunfantes (+15 MO y +25 MO).',
           goldPerHero: 15,
-          materialId: 'chatarra_acero',
+          gold: 30,
         },
         fail: {
           text: 'El mecanismo se traba y lanza esquirlas de roca contra todo el grupo (-2 PC a cada héroe).',
@@ -156,7 +156,7 @@ export const TRAVEL_ENCOUNTERS = [
         success: {
           text: '¡Atrapan el cofre en el último segundo! Encuentran 30 MO por héroe y Pólvora Negra, aunque los supervivientes los miran con frialdad (-1 Reputación).',
           goldPerHero: 30,
-          materialId: 'polvora_negra',
+          gold: 30,
           repDelta: -1,
         },
         fail: {
@@ -182,7 +182,7 @@ export const TRAVEL_ENCOUNTERS = [
         success: {
           text: 'Rompen el sello de Zargon limpiamente: el espíritu del soldado descansa en paz y les deja su bolsa intacta (+20 MO por héroe y +1 Esencia Espectral).',
           goldPerHero: 20,
-          materialId: 'esencia_espectral',
+          gold: 30,
         },
         fail: {
           text: 'El reloj estalla en escarcha fantasmal al abrirlo: el frío muerde la mente de todo el grupo (-2 PM a cada héroe).',
@@ -229,9 +229,9 @@ export const TRAVEL_ENCOUNTERS = [
         label: '⚡ Dividirse y escalar por el flanco ciego (AGI CD 14)',
         skillCheck: 'Agilidad (AGI) CD 14',
         success: {
-          text: '¡Los toman totalmente por sorpresa! Los bandidos sueltan sus armas y huyen dejando su botín (+25 MO por héroe y +1 Acero Templado).',
+          text: '¡Los toman totalmente por sorpresa! Los bandidos sueltan sus armas y huyen dejando su botín (+25 MO por héroe y +25 MO).',
           goldPerHero: 25,
-          materialId: 'chatarra_acero',
+          gold: 30,
           repDelta: 1,
         },
         fail: {
@@ -244,8 +244,8 @@ export const TRAVEL_ENCOUNTERS = [
         label: '🎭 Fingir que traen una plaga mortal de la mazmorra (SUE CD 13)',
         skillCheck: 'Suerte (SUE) CD 13',
         success: {
-          text: '¡Se lo tragan entero! Los bandidos retroceden horrorizados cubriéndose la boca y dejan paso libre (e incluso tiran 1 Hierba Lunar asustados).',
-          materialId: 'hierba_lunar',
+          text: '¡Se lo tragan entero! Los bandidos retroceden horrorizados cubriéndose la boca y dejan paso libre (e incluso tiran una bolsa con +25 MO al huir).',
+          gold: 30,
         },
         fail: {
           text: 'El líder se ríe de la actuación y sube el precio por hacerle perder el tiempo (-25 MO a cada héroe).',
@@ -277,9 +277,9 @@ export const TRAVEL_ENCOUNTERS = [
         label: '🧠 Examinar el peso y el brillo de los frascos (MEN CD 13)',
         skillCheck: 'Mente (MEN) CD 13',
         success: {
-          text: 'Identifican el frasco genuino sin dudarlo: el mercader aplaude furioso y entrega Hierba Lunar y 20 MO por héroe.',
+          text: 'Identifican el frasco genuino sin dudarlo: el mercader aplaude furioso y entrega +45 MO por héroe.',
           goldPerHero: 20,
-          materialId: 'hierba_lunar',
+          gold: 30,
         },
         fail: {
           text: '¡Era el frasco de gas cáustico! Explota al destaparlo hiriendo a todos (-1 PC y -1 PM a cada héroe) mientras el mercader ríe alejándose.',
@@ -292,9 +292,9 @@ export const TRAVEL_ENCOUNTERS = [
         label: '🍀 Confiar en la suerte pura y elegir a ciegas (SUE CD 12)',
         skillCheck: 'Suerte (SUE) CD 12',
         success: {
-          text: '¡Golpe de fortuna increíble! Dentro había polvo rúnico purísimo y monedas antiguas (+25 MO y +1 Polvo Rúnico).',
+          text: '¡Golpe de fortuna increíble! Dentro había gemas y monedas antiguas (+55 MO).',
           goldPerHero: 25,
-          materialId: 'polvo_runico',
+          gold: 30,
         },
         fail: {
           text: 'El frasco contenía humo somnífero: despiertan media hora después con las bolsas más ligeras (-20 MO a cada héroe).',
@@ -328,7 +328,7 @@ export const TRAVEL_ENCOUNTERS = [
           text: 'Desactivan un viejo sello de flechas y encuentran el alijo de un caballero caído (+20 MO, +1 Huesos y Colmillos y +2 PC al descansar secos).',
           goldPerHero: 20,
           pcDelta: 2,
-          materialId: 'colmillos_hueso',
+          gold: 30,
         },
         fail: {
           text: 'Un derrumbe de huesos y una trampa de dardos los obligan a salir bajo la tormenta (-2 PC a cada héroe).',
@@ -341,7 +341,7 @@ export const TRAVEL_ENCOUNTERS = [
         skillCheck: 'Fuerza (FUE) CD 12',
         success: {
           text: 'Aguantan el vendaval con entereza y al despejar hallan hierbas frescas arrastradas por el arroyo.',
-          materialId: 'hierba_lunar',
+          gold: 30,
         },
         fail: {
           text: 'El frío cala hasta los huesos y llegan agotados a las murallas.',
@@ -404,12 +404,12 @@ export const TRAVEL_ENCOUNTERS = [
         id: 'take_cliff',
         label: '🧗 Tomar el atajo por el acantilado',
         skillCheck: null,
-        effectTag: '−1 PC por el esfuerzo · +20 MO y +1 Hierba Lunar encontrados en el risco',
+        effectTag: '−1 PC por el esfuerzo · +20 MO y +25 MO encontrados en el risco',
         success: {
           text: 'Las rocas os rasgan botas y capas, pero descubrís un alijo abandonado por contrabandistas y llegáis con ventaja.',
           pcDelta: -1,
           goldPerHero: 20,
-          materialId: 'hierba_lunar',
+          gold: 30,
         },
       },
       {
@@ -452,7 +452,7 @@ export const TRAVEL_ENCOUNTERS = [
         success: {
           text: '¡El sargento suelta una carcajada estruendosa y cumple su palabra entregando oro y acero!',
           goldPerHero: 30,
-          materialId: 'chatarra_acero',
+          gold: 30,
         },
         fail: {
           text: 'Los dados no acompañan y os toca invitar a la ronda entre risas de la compañía.',
@@ -519,12 +519,12 @@ export const TRAVEL_ENCOUNTERS = [
         id: 'grab_fast',
         label: '🧪 Rescatar los frascos intactos antes de que arda',
         skillCheck: null,
-        effectTag: '+1 Polvo Rúnico y +15 MO (pero −1 PC por el humo)',
+        effectTag: '+30 MO y +15 MO (pero −1 PC por el humo)',
         success: {
           text: 'Salís tosiendo entre chispas con reactivos valiosos y monedas rescatadas de la caja.',
           pcDelta: -1,
           goldPerHero: 15,
-          materialId: 'polvo_runico',
+          gold: 30,
         },
       },
       {
@@ -555,7 +555,7 @@ export const TRAVEL_ENCOUNTERS = [
           correct: true,
           outcome: {
             text: 'El anciano aplaude encantado y os regala hierbas medicinales y un atajo seguro hacia vuestro destino.',
-            materialId: 'hierba_lunar',
+            gold: 30,
             pmDelta: 1,
             goldPerHero: 15,
           },

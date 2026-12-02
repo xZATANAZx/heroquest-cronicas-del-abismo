@@ -638,39 +638,37 @@ export default function TacticalBoard({
 
   const toggleInitiativeEnabled = (nextEnabled) => {
     setInitiative((prev) => {
-      const freshDeck = nextEnabled
-        ? buildInitiativeDeck(heroes, {
-            zargonWaveCount: prev.zargonWaveCount,
-            includeTwistCard: prev.includeTwistCard,
-          })
-        : [];
+      if (!nextEnabled) {
+        const off = { ...prev, enabled: false, round: 1, currentCard: null, deck: [], acted: [] };
+        syncInitiativeToServer(off);
+        return off;
+      }
+      const freshDeck = buildInitiativeDeck(heroes, { zargonWaveCount: prev.zargonWaveCount });
+      const [firstCard, ...rest] = freshDeck;
       const next = {
         ...prev,
-        enabled: nextEnabled,
+        enabled: true,
         round: 1,
-        currentCard: null,
-        deck: freshDeck,
+        currentCard: firstCard || null,
+        deck: rest,
         acted: [],
       };
       syncInitiativeToServer(next);
+      if (firstCard) {
+        showToast?.(`${firstCard.icon} Ronda 1 · Turno de ${firstCard.name}`);
+      }
       return next;
     });
-    showToast?.(
-      nextEnabled
-        ? '⚡ Iniciativa Dinámica activada y sincronizada con los celulares.'
-        : '🛡️ Volviste al Modo Clásico de turnos.'
-    );
   };
 
   const updateInitiativeConfig = (patch) => {
     setInitiative((prev) => {
       const merged = { ...prev, ...patch };
       if (merged.enabled) {
-        merged.deck = buildInitiativeDeck(heroes, {
-          zargonWaveCount: merged.zargonWaveCount,
-          includeTwistCard: merged.includeTwistCard,
-        });
-        merged.currentCard = null;
+        const fresh = buildInitiativeDeck(heroes, { zargonWaveCount: merged.zargonWaveCount });
+        const [firstCard, ...rest] = fresh;
+        merged.currentCard = firstCard || null;
+        merged.deck = rest;
         merged.acted = [];
       }
       syncInitiativeToServer(merged);
@@ -706,19 +704,23 @@ export default function TacticalBoard({
       const nextRound = prev.round + 1;
       const freshDeck = buildInitiativeDeck(heroes, {
         zargonWaveCount: prev.zargonWaveCount,
-        includeTwistCard: prev.includeTwistCard,
       });
+      const [firstCard, ...rest] = freshDeck;
       const next = {
         ...prev,
         round: nextRound,
-        currentCard: null,
-        deck: freshDeck,
+        currentCard: firstCard || null,
+        deck: rest,
         acted: [],
       };
       syncInitiativeToServer(next);
       setRoundNum(nextRound);
       onAdvanceGlobalTurn?.(nextRound);
-      showToast?.(`🔄 Ronda ${nextRound}: Mazo de Iniciativa barajado (${freshDeck.length} cartas).`);
+      showToast?.(
+        firstCard
+          ? `🔄 Ronda ${nextRound} · Inicia: ${firstCard.icon} ${firstCard.name}`
+          : `🔄 Ronda ${nextRound} iniciada.`
+      );
       return next;
     });
   };
@@ -2457,28 +2459,34 @@ export default function TacticalBoard({
               😈 Zargon{draftedZargonSkills.length > 0 ? ` (${zargonReadyCount}/${draftedZargonSkills.length})` : ''}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setInitiativeOpen(true)}
-              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer border ${
-                initiative.enabled
-                  ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-400 text-white'
-                  : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-indigo-200'
-              }`}
-              title="Sistema de Iniciativa Dinámica (Cartas de Turno)"
-            >
-              ⚡ {initiative.enabled ? (initiative.currentCard ? `R${initiative.round}: ${initiative.currentCard.name}` : `Iniciativa R${initiative.round}`) : 'Iniciativa'}
-            </button>
-
-            {initiative.enabled && (
+            {!initiative.enabled ? (
               <button
                 type="button"
-                onClick={initiative.deck.length > 0 ? drawNextInitiativeCard : startNewInitiativeRound}
-                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] cursor-pointer"
-                title={initiative.deck.length > 0 ? 'Robar siguiente carta de iniciativa' : 'Barajar nueva ronda'}
+                onClick={() => toggleInitiativeEnabled(true)}
+                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-white font-black text-[11px] cursor-pointer"
+                title="Iniciar turnos rápidos por Iniciativa"
               >
-                {initiative.deck.length > 0 ? `🃏 Siguiente (${initiative.deck.length})` : `🔄 R${initiative.round + 1}`}
+                ⚡ Iniciar Turnos
               </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={initiative.deck.length > 0 ? drawNextInitiativeCard : startNewInitiativeRound}
+                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] cursor-pointer shadow"
+                  title="Avanzar al siguiente turno"
+                >
+                  {initiative.currentCard ? `${initiative.currentCard.icon} ${initiative.currentCard.name}` : `R${initiative.round}`} · {initiative.deck.length > 0 ? `Siguiente (${initiative.deck.length}) ▶` : `Ronda ${initiative.round + 1} 🔄`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInitiativeOpen(true)}
+                  className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-200 font-bold text-[11px] cursor-pointer"
+                  title="Configurar / Reordenar Iniciativa"
+                >
+                  ⚙️
+                </button>
+              </>
             )}
 
             <button
@@ -2546,20 +2554,44 @@ export default function TacticalBoard({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleTurnPhase}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md border ${
-                  turnPhase === 'heroes'
-                    ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400 text-white'
-                    : 'bg-rose-700 hover:bg-rose-600 border-rose-400 text-white'
-                }`}
-                title="Alterna entre Turno de Héroes y Turno del DM (al volver a Héroes avanza la Ronda y actualiza enfriamientos/estados en todos los celulares)"
-              >
-                {turnPhase === 'heroes'
-                  ? `⚔️ Turno Héroes (R${roundNum}) → Pasar a DM`
-                  : `💀 Turno DM (R${roundNum}) → Nuevo Turno Héroes`}
-              </button>
+              {!initiative.enabled ? (
+                <button
+                  type="button"
+                  onClick={() => toggleInitiativeEnabled(true)}
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
+                  title="Inicia los turnos por Iniciativa y avisa al primer héroe en su celular"
+                >
+                  ⚡ Iniciar Turnos (Iniciativa)
+                </button>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={initiative.deck.length > 0 ? drawNextInitiativeCard : startNewInitiativeRound}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md border ${
+                      initiative.currentCard?.kind === 'zargon'
+                        ? 'bg-rose-700 hover:bg-rose-600 border-rose-400 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-400 text-white'
+                    }`}
+                    title="Pulsa para pasar al siguiente turno de Iniciativa"
+                  >
+                    <span>
+                      R{initiative.round} · {initiative.currentCard ? `${initiative.currentCard.icon} ${initiative.currentCard.name}` : 'Listo'}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-black/25 text-[11px]">
+                      {initiative.deck.length > 0 ? `Siguiente (${initiative.deck.length}) ▶` : `Ronda ${initiative.round + 1} 🔄`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInitiativeOpen(true)}
+                    className="px-2.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-indigo-700/60 text-indigo-200 text-xs font-bold cursor-pointer"
+                    title="Configurar Oleadas / Espiar / Reordenar Turnos"
+                  >
+                    ⚙️
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setZargonSkillsOpen(true)}
@@ -2567,18 +2599,6 @@ export default function TacticalBoard({
                 title="Poderes Secretos de Zargon (31 habilidades del DM)"
               >
                 😈 Poderes Zargon{draftedZargonSkills.length > 0 ? ` (${zargonReadyCount}/${draftedZargonSkills.length})` : ''}
-              </button>
-              <button
-                type="button"
-                onClick={() => setInitiativeOpen(true)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow border ${
-                  initiative.enabled
-                    ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-400 text-white'
-                    : 'bg-stone-900 hover:bg-stone-800 border-indigo-700/60 text-indigo-200'
-                }`}
-                title="Sistema de Iniciativa Dinámica (Cartas de Turno estilo AGS)"
-              >
-                ⚡ Iniciativa{initiative.enabled ? ` ON (R${initiative.round})` : ''}
               </button>
               <button
                 type="button"
@@ -2613,49 +2633,6 @@ export default function TacticalBoard({
               )}
             </div>
           </div>
-
-          {initiative.enabled && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-950/90 via-stone-900 to-stone-950 border border-indigo-600/60">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-800 text-indigo-100">
-                  ⚡ Ronda {initiative.round}
-                </span>
-                {initiative.currentCard ? (
-                  <span className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
-                    <span>{initiative.currentCard.icon}</span>
-                    <span>Turno Actual: {initiative.currentCard.name}</span>
-                    {initiative.currentCard.kind === 'twist' && (
-                      <span className="text-[11px] font-normal text-purple-200">
-                        — {initiative.currentCard.subtitle}
-                      </span>
-                    )}
-                  </span>
-                ) : (
-                  <span className="text-xs text-indigo-200 font-semibold">
-                    Mazo listo ({initiative.deck.length} cartas) · Roba la primera carta de turno
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={initiative.deck.length > 0 ? drawNextInitiativeCard : startNewInitiativeRound}
-                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow"
-                >
-                  {initiative.deck.length > 0
-                    ? `🃏 Siguiente Turno (${initiative.deck.length})`
-                    : `🔄 Nueva Ronda ${initiative.round + 1}`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInitiativeOpen(true)}
-                  className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-indigo-200 text-xs font-bold cursor-pointer"
-                >
-                  Configurar
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Barra de Oleadas (Solo aparece en misiones de Defensa del Bastión / Caravana) */}
           {currentMap._questRef?.plot?.id === 'defensa_oleadas' && (

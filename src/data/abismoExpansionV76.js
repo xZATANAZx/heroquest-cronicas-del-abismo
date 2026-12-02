@@ -43,7 +43,7 @@ export const ABISMO_EXTRA_LAIRS_V76 = [
       ],
       furniture: [
         { type: 'fireplace', label: 'Fragua de Fuego Oscuro' },
-        { type: 'weapon_rack', label: 'Armero de Acero Templado' },
+        { type: 'weapon_rack', label: 'Armero de Acero Antiguo' },
       ],
     },
   },
@@ -583,13 +583,10 @@ export const ABISMO_EXTRA_TREASURES_V76 = [
     id: 'tr76_materials_alch',
     kind: 'positive',
     icon: '🌿',
-    title: 'Alijo de Hierbas y Polvo Rúnico',
+    title: 'Alijo de Monedas y Reliquias',
     narrative:
       'Una bolsa de cuero impermeable oculta frascos de ingredientes alquímicos perfectamente conservados.',
-    materials: [
-      { id: 'hierba_lunar', qty: 1 },
-      { id: 'polvo_runico', qty: 1 },
-    ],
+    gold: 50,
   },
   {
     id: 'tr76_weapon_cimitarra',
@@ -847,10 +844,10 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
       },
       {
         label: '🪙 Sobornarlo con 40 MO para que se marche y dé información',
-        effectTag: '−40 MO · Próximo mueble/tesoro da +2 Polvo Rúnico',
+        effectTag: '−40 MO · Próximo mueble/tesoro da +45 MO',
         outcome: {
           goldDelta: -40,
-          nextBonus: { target: 'furniture', materialId: 'polvo_runico', materialQty: 2, label: '+2 Polvo Rúnico en el próximo mueble' },
+          nextBonus: { target: 'furniture', label: '+45 MO en el próximo mueble' },
           narrative: 'Atrapa la bolsa en el aire, señala un escondite en el mapa y desaparece entre las sombras.',
         },
       },
@@ -912,7 +909,7 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
     title: 'Brecha del Abismo en el Centro del Combate',
     narrative:
       'El aire se rasga con un sonido de cristal roto. De una grieta flotante de luz violeta emerge una silueta armada con acero oscuro.',
-    mechanicNote: 'Coloca un Guerrero del Terror en una casilla táctica. Si lo derrotan, la brecha suelta +1 Polvo Rúnico.',
+    mechanicNote: 'Coloca un Guerrero del Terror en una casilla táctica. Si lo derrotan, la brecha suelta +30 MO.',
     boardSpawn: { kind: 'monster', type: 'dread_warrior', monsterId: 'guerrero_terror', label: 'Guerrero de la Brecha' },
   },
   {
@@ -1006,10 +1003,10 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
       },
       {
         label: '🔨 Romper el espejo de un golpe',
-        effectTag: '+1 Fama y +1 Polvo Rúnico',
+        effectTag: '+1 Fama y +30 MO',
         outcome: {
           fameDelta: 1,
-          materials: [{ id: 'polvo_runico', qty: 1 }],
+          gold: 30,
           narrative: 'El espejo estalla en chispas plateadas, dejando tras de sí polvo arcano puro.',
         },
       },
@@ -1103,12 +1100,10 @@ export const ABISMO_EXTRA_CLUES_V76 = [
     title: 'Receta Alquímica Anotada',
     narrative:
       'En el margen de un libro destrozado descubres la señalización exacta de dónde los sectarios esconden sus frascos de reactivos puros.',
-    mechanicNote: 'El próximo mueble o tesoro que registren otorgará automáticamente +2 Hierba Lunar.',
+    mechanicNote: 'El próximo mueble o tesoro que registren otorgará automáticamente +35 MO.',
     nextBonus: {
       target: 'furniture',
-      materialId: 'hierba_lunar',
-      materialQty: 2,
-      label: '+2 Hierba Lunar en el próximo mueble o cofre',
+      label: '+35 MO en el próximo mueble o cofre',
     },
   },
   {
@@ -1160,7 +1155,7 @@ export const ABISMO_EXTRA_CLUES_V76 = [
     narrative:
       'La luz de tu antorcha refleja un hilo brillante incrustado en la roca viva. Puedes raspar suficiente polvo de plata para recubrir un arma.',
     mechanicNote: 'Durante el próximo combate, el arma del héroe cuenta como Plata/Mágica (daña a Espectros).',
-    materials: [{ id: 'chatarra_acero', qty: 1 }],
+    gold: 30,
   },
   {
     id: 'cl76_whispering_skull',
@@ -1176,8 +1171,8 @@ export const ABISMO_EXTRA_CLUES_V76 = [
       },
       {
         label: '💎 Recoger las esquirlas rúnicas de sus cuencas',
-        effectTag: '+1 Polvo Rúnico y +25 MO',
-        outcome: { goldDelta: 25, materials: [{ id: 'polvo_runico', qty: 1 }], narrative: 'Guardas el polvo brillante en tu bolsa.' },
+        effectTag: '+55 MO',
+        outcome: { goldDelta: 25, gold: 30, narrative: 'Guardas el polvo brillante en tu bolsa.' },
       },
     ],
   },
@@ -1215,9 +1210,9 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
     choices: [
       {
         label: '🌿 Cosechar con cuidado las esporas medicinales',
-        effectTag: '+2 Hierba Lunar',
+        effectTag: '+35 MO',
         outcome: {
-          materials: [{ id: 'hierba_lunar', qty: 2 }],
+          gold: 30,
           narrative: 'Recolectas ingredientes alquímicos de excelente calidad sin romper las cápsulas tóxicas.',
         },
       },
@@ -1313,10 +1308,10 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
       },
       {
         label: '🔨 Profanar y destruir el altar',
-        effectTag: '+1 Fama y +1 Polvo Rúnico',
+        effectTag: '+1 Fama y +30 MO',
         outcome: {
           fameDelta: 1,
-          materials: [{ id: 'polvo_runico', qty: 1 }],
+          gold: 30,
           narrative: 'La obsidiana se quiebra en mil pedazos disipando el aura maligna de la sala.',
         },
       },
@@ -1343,7 +1338,7 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
         effectTag: '+1 Chatarra de Acero y +1 Fama',
         outcome: {
           fameDelta: 1,
-          materials: [{ id: 'chatarra_acero', qty: 1 }],
+          gold: 30,
           narrative: 'El filo de tu arma brilla con un destello azulado listo para el combate.',
         },
       },
@@ -1517,7 +1512,7 @@ export const ABISMO_EXTRA_HALLWAYS_V76 = [
         effectTag: '+40 MO y +1 Chatarra de Acero',
         outcome: {
           goldDelta: 40,
-          materials: [{ id: 'chatarra_acero', qty: 1 }],
+          gold: 30,
           narrative: 'Aprovecháis sus recursos para sobrevivir a esta mazmorra.',
         },
       },
@@ -1698,9 +1693,9 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
       },
       {
         label: '🎒 Guardar los ingredientes sin beber',
-        effectTag: '+2 Hierba Lunar y +1 Polvo Rúnico',
+        effectTag: '+50 MO',
         outcome: {
-          materials: [{ id: 'hierba_lunar', qty: 2 }, { id: 'polvo_runico', qty: 1 }],
+          gold: 50,
           narrative: 'Empacas los reactivos puros con cuidado para craftear más tarde.',
         },
       },
@@ -1761,7 +1756,7 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
     icon: '⚔️',
     title: 'Acero Olvidado en el Armero',
     narrative:
-      'Entre lanzas rotas y escudos abollados descubres dos piezas que aún valen oro: una daga equilibrada y un fardo de lingotes de acero templado.',
+      'Entre lanzas rotas y escudos abollados descubres dos piezas que aún valen oro: una daga equilibrada y una bolsa pesada de monedas de oro.',
     choices: [
       {
         label: '🗡️ Tomar la Daga de Acero Fino',
@@ -1788,7 +1783,7 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
         effectTag: '+30 MO y +2 Chatarra de Acero',
         outcome: {
           goldDelta: 30,
-          materials: [{ id: 'chatarra_acero', qty: 2 }],
+          gold: 30,
           narrative: 'El herrero de la ciudad sabrá darle excelente uso a este metal.',
         },
       },
@@ -1837,7 +1832,7 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
     narrative:
       'Removiendo los carbones fríos con la punta de tu arma golpeas algo metálico. Es una cajita de hierro ennegrecido que sobrevivió al fuego.',
     goldDelta: 55,
-    materials: [{ id: 'polvo_runico', qty: 1 }],
+    gold: 30,
   },
   {
     id: 'furn76_cupboard_provisions',
@@ -1857,7 +1852,7 @@ export const ABISMO_FURNITURE_ENCOUNTERS_V76 = [
         effectTag: '+30 MO y +2 Ración de Mazmorra',
         outcome: {
           goldDelta: 30,
-          materials: [{ id: 'racion_mazmorra', qty: 2 }],
+          gold: 30,
           narrative: 'Guardas todo cuidadosamente en tu mochila para el resto del viaje.',
         },
       },

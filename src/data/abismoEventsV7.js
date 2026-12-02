@@ -579,8 +579,8 @@ const PROC_HALLWAY_SEEDS = [
     d20Check: { skill: 'Percepción / Investigación', pillar: 'MEN', cd: 12 },
     narrative: 'Junto a una antorcha apagada hay marcas frescas de tiza hechas por un aventurero anterior señalando un escondite en otro cuarto.',
     successOutcome: {
-      narrative: 'Descifras las marcas: el próximo mueble o cofre que registren contendrá 30 MO extra y 1 Polvo Rúnico.',
-      nextBonus: { target: 'furniture', goldBonus: 30, materialId: 'polvo_runico', materialQty: 1, label: '+30 MO y +1 Polvo Rúnico en próximo mueble' },
+      narrative: 'Descifras las marcas: el próximo mueble o cofre que registren contendrá 30 MO extra y gemas (+25 MO).',
+      nextBonus: { target: 'furniture', goldBonus: 30, label: '+30 MO y +30 MO en próximo mueble' },
     },
     failOutcome: { narrative: 'La tiza está borrada por la humedad y no logras descifrar nada.' },
   },
@@ -659,8 +659,8 @@ const PROC_BIOME_SEEDS = [
     d20Check: { skill: 'Mente / Voluntad', pillar: 'MEN', cd: 13 },
     narrative: 'Susurros de antiguos guerreros resuenan en las paredes ofreciendo un consejo táctico a quien sepa escucharlos.',
     successOutcome: {
-      narrative: 'Comprendes el aviso: el próximo cofre o mueble que revises te dará +25 MO y +1 Acero Templado extra.',
-      nextBonus: { target: 'furniture', goldBonus: 25, materialId: 'acero_templado', materialQty: 1, label: '+25 MO y +1 Acero Templado en próximo mueble' },
+      narrative: 'Comprendes el aviso: el próximo cofre o mueble que revises te dará +25 MO y +25 MO extra.',
+      nextBonus: { target: 'furniture', goldBonus: 25, label: '+25 MO y +25 MO en próximo mueble' },
     },
     failOutcome: { pmDelta: -1, narrative: 'Los ecos se vuelven lamentos que turban tu mente (−1 PM).' },
   },
@@ -699,8 +699,8 @@ const PROC_CLUE_SEEDS = [
     d20Check: { skill: 'Arcano / Investigación', pillar: 'MEN', cd: 12 },
     narrative: 'Unas páginas arrancadas explican cómo reconocer frascos útiles escondidos en los muebles de esta mazmorra.',
     successOutcome: {
-      narrative: 'Memorizas la fórmula: el próximo mueble o tesoro que revisen otorgará +1 Hierba Lunar y +20 MO garantizados.',
-      nextBonus: { target: 'furniture', goldBonus: 20, materialId: 'hierba_lunar', materialQty: 1, label: '+20 MO y +1 Hierba Lunar en próximo mueble' },
+      narrative: 'Memorizas la fórmula: el próximo mueble o tesoro que revisen otorgará +25 MO y +20 MO garantizados.',
+      nextBonus: { target: 'furniture', goldBonus: 20, label: '+20 MO y +25 MO en próximo mueble' },
     },
     failOutcome: { narrative: 'La tinta está corrida y no puedes leer las fórmulas.' },
   },

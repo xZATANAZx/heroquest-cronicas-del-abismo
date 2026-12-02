@@ -471,47 +471,8 @@ export function calcRecommendedZargonSkillCount(heroes = []) {
 }
 
 // ============================================================================
-// SISTEMA DE INICIATIVA DINÁMICA (CARTAS DE INICIATIVA ESTILO AGS)
+// SISTEMA DE INICIATIVA DINÁMICA (SOLO TURNOS · ESTILO AGS)
 // ============================================================================
-export const INITIATIVE_TWIST_EFFECTS = [
-  {
-    id: 'tw_adrenaline',
-    title: 'Adrenalina de Combate',
-    icon: '⚡',
-    text: 'El siguiente héroe en actuar gana +1 dado de ataque o +2 casillas de movimiento en este turno.',
-  },
-  {
-    id: 'tw_shadows',
-    title: 'Sombras Inquietas',
-    icon: '🌑',
-    text: 'La antorcha parpadea: los ataques a distancia tienen -1 dado hasta el final de esta ronda.',
-  },
-  {
-    id: 'tw_warhorn',
-    title: 'Cuerno de Guerra',
-    icon: '📯',
-    text: 'Los enemigos se coordinan: el próximo monstruo en atacar puede relanzar 1 dado fallado.',
-  },
-  {
-    id: 'tw_second_wind',
-    title: 'Segundo Aliento',
-    icon: '💨',
-    text: 'Todos los héroes que aún no han actuado esta ronda recuperan +1 PM (hasta su máximo).',
-  },
-  {
-    id: 'tw_tense_air',
-    title: 'Tensión en la Mazmorra',
-    icon: '👁️',
-    text: 'Un escalofrío recorre la sala: el DM puede mover 1 monstruo hasta 3 casillas gratis ahora mismo.',
-  },
-  {
-    id: 'tw_lucky_break',
-    title: 'Golpe de Suerte',
-    icon: '🍀',
-    text: 'El próximo héroe en defenderse esta ronda bloquea también con Escudos Negros.',
-  },
-];
-
 export function shuffleCards(list) {
   const arr = [...list];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -521,10 +482,7 @@ export function shuffleCards(list) {
   return arr;
 }
 
-export function buildInitiativeDeck(
-  heroes = [],
-  { zargonWaveCount = 1, includeTwistCard = false } = {}
-) {
+export function buildInitiativeDeck(heroes = [], { zargonWaveCount = 1 } = {}) {
   const cards = [];
 
   heroes.forEach((h) => {
@@ -563,19 +521,6 @@ export function buildInitiativeDeck(
       name: 'Zargon · Oleada Beta',
       subtitle: 'Actúan los monstruos restantes',
       icon: '💀',
-    });
-  }
-
-  if (includeTwistCard) {
-    const tw =
-      INITIATIVE_TWIST_EFFECTS[Math.floor(Math.random() * INITIATIVE_TWIST_EFFECTS.length)];
-    cards.push({
-      uid: `twist_${tw.id}_${Math.random().toString(36).slice(2, 7)}`,
-      kind: 'twist',
-      heroId: null,
-      name: `Evento de Ronda: ${tw.title}`,
-      subtitle: tw.text,
-      icon: tw.icon,
     });
   }
 

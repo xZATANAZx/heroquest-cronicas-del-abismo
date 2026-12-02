@@ -679,6 +679,8 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [activePuzzle, setActivePuzzle] = useState(null);
   const dismissedPuzzleIdsRef = useRef(new Set());
   const [initiativeBanner, setInitiativeBanner] = useState(null);
+  const [myTurnModal, setMyTurnModal] = useState(null);
+  const lastSeenTurnUidRef = useRef('');
   const [deathSaves, setDeathSaves] = useState({ successes: 0, failures: 0, lastRoll: null });
   const [mobileInboxQueue, setMobileInboxQueue] = useState([]);
   const [inboxHistoryOpen, setInboxHistoryOpen] = useState(false);
@@ -801,6 +803,15 @@ export default function PlayerMobileView({ initialPlayerParam }) {
           if (iRes.ok) {
             const iData = await iRes.json();
             setInitiativeBanner(iData?.enabled ? iData : null);
+            const card = iData?.enabled ? iData.currentCard : null;
+            if (card && card.kind === 'hero' && card.heroId === heroId) {
+              if (card.uid && card.uid !== lastSeenTurnUidRef.current) {
+                lastSeenTurnUidRef.current = card.uid;
+                setMyTurnModal({ round: iData.round || 1, card });
+              }
+            } else {
+              setMyTurnModal(null);
+            }
           }
         } catch {
           // ignore initiative polling errors
@@ -2122,49 +2133,54 @@ export default function PlayerMobileView({ initialPlayerParam }) {
           </div>
         )}
 
-        {/* Banner en vivo de Iniciativa Dinámica (sincronizado desde el DM) */}
-        {initiativeBanner?.enabled && (() => {
-          const card = initiativeBanner.currentCard;
-          const isMyTurn = card?.kind === 'hero' && card?.heroId === hero?.id;
-          const isZargon = card?.kind === 'zargon';
-          const isTwist = card?.kind === 'twist';
-          return (
-            <div
-              className={`mt-2 px-3 py-2 rounded-xl border text-xs font-bold shadow-lg flex items-center justify-between gap-2 ${
-                isMyTurn
-                  ? 'bg-gradient-to-r from-emerald-700 to-teal-700 border-emerald-300 text-white animate-pulse'
-                  : isZargon
-                  ? 'bg-gradient-to-r from-red-950 to-rose-900 border-red-500/80 text-red-100'
-                  : isTwist
-                  ? 'bg-gradient-to-r from-purple-950 to-indigo-900 border-purple-400/80 text-purple-100'
-                  : 'bg-indigo-950/90 border-indigo-600/70 text-indigo-100'
-              }`}
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-black/30">
-                    ⚡ R{initiativeBanner.round || 1}
-                  </span>
-                  <span className="truncate font-black">
-                    {isMyTurn
-                      ? '🔥 ¡ES TU TURNO!'
-                      : card
-                      ? `${card.icon || '⚡'} ${card.name}`
-                      : 'Esperando primera carta...'}
-                  </span>
-                </div>
-                {isTwist && card?.subtitle && (
-                  <div className="text-[11px] font-normal text-purple-200 mt-0.5 leading-snug">
-                    {card.subtitle}
-                  </div>
-                )}
-              </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/30 shrink-0">
-                {initiativeBanner.remainingCount || 0} rest.
+        {/* Banner compacto SOLO cuando es el turno de ESTE héroe */}
+        {initiativeBanner?.enabled &&
+          initiativeBanner.currentCard?.kind === 'hero' &&
+          initiativeBanner.currentCard?.heroId === hero?.id && (
+            <div className="mt-2 px-3 py-2 rounded-xl border-2 bg-gradient-to-r from-emerald-600 to-teal-600 border-emerald-300 text-white text-xs font-black shadow-lg flex items-center justify-between gap-2 animate-pulse">
+              <span className="flex items-center gap-1.5">
+                <span>🔥</span>
+                <span>¡ES TU TURNO! (Ronda {initiativeBanner.round || 1})</span>
               </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/30">Mueve y Actúa</span>
             </div>
-          );
-        })()}
+          )}
+
+        {/* Ventana GRANDE emergente cuando inicia el turno de ESTE jugador */}
+        {myTurnModal && (
+          <div
+            className="fixed inset-0 z-[140] bg-black/80 backdrop-blur-sm flex items-center justify-center p-5"
+            onClick={() => setMyTurnModal(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-3xl border-2 border-emerald-400 bg-gradient-to-b from-emerald-950 via-stone-950 to-stone-950 p-6 text-center space-y-4 shadow-[0_0_50px_rgba(16,185,129,0.45)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 text-xs font-black uppercase tracking-widest">
+                ⚡ Ronda {myTurnModal.round}
+              </div>
+              <div className="text-5xl">⚔️</div>
+              <div>
+                <h2 className="font-display text-2xl font-black text-white tracking-wide">
+                  ¡ES TU TURNO!
+                </h2>
+                <p className="text-base font-bold text-emerald-300 mt-1">
+                  {hero?.name}
+                </p>
+              </div>
+              <p className="text-xs text-stone-300 leading-relaxed">
+                Puedes <strong>moverte</strong> y realizar tu <strong>acción</strong> (atacar, lanzar hechizo, usar habilidad, beber poción o ayudar a un aliado).
+              </p>
+              <button
+                type="button"
+                onClick={() => setMyTurnModal(null)}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-xl cursor-pointer"
+              >
+                🔥 ¡Entendido, voy a jugar!
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Notificación rápida de acciones (pociones, hechizos, habilidades, intercambio) */}
         {actionToast && (
