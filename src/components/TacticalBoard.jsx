@@ -510,6 +510,7 @@ export default function TacticalBoard({
   onAwardQuestRewards = null,
   onStartTravelToCity = null,
   heroes = [],
+  onUpdateHeroes = null,
   onSendLootToHero,
   onSendMaterialToHero,
   onDispatchHeroEvent = null,
@@ -2500,8 +2501,9 @@ export default function TacticalBoard({
           </div>
         </div>
       ) : (
-        <div className="grimoire-panel rounded-2xl p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grimoire-panel rounded-2xl p-3.5 space-y-3">
+          {/* Fila 1: Cabecera de Misión + Apartado Separado de Pantalla Completa arriba a la derecha */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-stone-800/80">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-display font-bold text-amber-300 pr-1">
                 <Compass className="w-4 h-4 text-amber-400" /> Tablero
@@ -2545,7 +2547,7 @@ export default function TacticalBoard({
                   title={
                     isSurvivalMode
                       ? 'Modo Supervivencia: Monstruos +1 PC, Jefes Élite, Trampas +2 CD, +25% XP y +20% Oro'
-                      : 'Modo Relajado: Balance estándar HQ-D20 v6 (clic para activar Supervivencia)'
+                      : 'Modo Relajado: Balance estándar HQ-D20 (clic para activar Supervivencia)'
                   }
                 >
                   {isSurvivalMode ? '🔥 Supervivencia (+25% XP)' : '🛡️ Relajado'}
@@ -2553,6 +2555,21 @@ export default function TacticalBoard({
               )}
             </div>
 
+            {/* Apartado dedicado y separado: Pantalla Completa */}
+            <div className="flex items-center pl-2 border-l border-stone-800">
+              <button
+                type="button"
+                onClick={toggleFullscreenMode}
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
+                title="Abre el Modo Mesa en Pantalla Completa con tablero gigante y notificaciones en vivo"
+              >
+                <Maximize2 className="w-3.5 h-3.5" /> Pantalla Completa
+              </button>
+            </div>
+          </div>
+
+          {/* Fila 2: Controles de Partida (Turnos / Zargon / Viaje / Narrativa) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {!initiative.enabled ? (
                 <button
@@ -2600,14 +2617,9 @@ export default function TacticalBoard({
               >
                 😈 Poderes Zargon{draftedZargonSkills.length > 0 ? ` (${zargonReadyCount}/${draftedZargonSkills.length})` : ''}
               </button>
-              <button
-                type="button"
-                onClick={toggleFullscreenMode}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
-                title="Abre el Modo Mesa en Pantalla Completa con tablero gigante y botones rápidos a la mano"
-              >
-                <Maximize2 className="w-3.5 h-3.5" /> Pantalla Completa
-              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               {onStartTravelToCity && (
                 <button
                   type="button"
@@ -3460,10 +3472,48 @@ export default function TacticalBoard({
                       }`}
                     >
                       <span className="font-bold text-slate-100 truncate">{h.name}</span>
-                      <span className="shrink-0 font-mono text-[10px] font-black">
-                        <span className={lowHP ? 'text-rose-400' : 'text-emerald-300'}>❤️{curPC}/{h.maxPC}</span>
-                        <span className="text-sky-300 ml-1">💧{h.currentPM ?? h.maxPM}</span>
-                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onUpdateHeroes && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateHeroes((prev) =>
+                                prev.map((x) =>
+                                  x.id === h.id
+                                    ? { ...x, currentPC: Math.max(0, (x.currentPC ?? x.maxPC) - 1) }
+                                    : x
+                                )
+                              )
+                            }
+                            className="w-5 h-5 rounded bg-rose-900/90 hover:bg-rose-700 text-rose-100 font-black text-[10px] cursor-pointer"
+                            title={`Restar 1 PC a ${h.name}`}
+                          >
+                            -
+                          </button>
+                        )}
+                        <span className="font-mono text-[10px] font-black">
+                          <span className={lowHP ? 'text-rose-400' : 'text-emerald-300'}>❤️{curPC}/{h.maxPC}</span>
+                          <span className="text-sky-300 ml-1">💧{h.currentPM ?? h.maxPM}</span>
+                        </span>
+                        {onUpdateHeroes && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateHeroes((prev) =>
+                                prev.map((x) =>
+                                  x.id === h.id
+                                    ? { ...x, currentPC: Math.min(x.maxPC, (x.currentPC ?? x.maxPC) + 1) }
+                                    : x
+                                )
+                              )
+                            }
+                            className="w-5 h-5 rounded bg-emerald-900/90 hover:bg-emerald-700 text-emerald-100 font-black text-[10px] cursor-pointer"
+                            title={`Curar 1 PC a ${h.name}`}
+                          >
+                            +
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

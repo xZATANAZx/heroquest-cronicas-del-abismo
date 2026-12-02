@@ -1102,9 +1102,9 @@ export default function App() {
             </div>
           )}
 
-          {/* Toast Flotante */}
+          {/* Toast Flotante (visible también en Pantalla Completa) */}
           {toast && (
-            <div className="no-print fixed bottom-5 right-5 z-50 px-5 py-3 rounded-2xl bg-slate-900 border border-amber-400/80 text-amber-100 text-sm font-bold shadow-2xl">
+            <div className="no-print fixed bottom-5 right-5 z-[220] px-5 py-3 rounded-2xl bg-slate-900 border-2 border-amber-400 text-amber-100 text-sm font-bold shadow-2xl">
               {toast}
             </div>
           )}
@@ -1138,6 +1138,7 @@ export default function App() {
                 onAwardQuestRewards={handleAwardQuestRewards}
                 onStartTravelToCity={() => setTravelModalOpen(true)}
                 heroes={heroes}
+                onUpdateHeroes={updateHeroesSynced}
                 onSendLootToHero={handleSendLootToHero}
                 onSendMaterialToHero={handleSendMaterialToHero}
                 onDispatchHeroEvent={handleDispatchHeroEvent}

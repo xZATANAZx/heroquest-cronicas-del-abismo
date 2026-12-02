@@ -681,6 +681,10 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const [initiativeBanner, setInitiativeBanner] = useState(null);
   const [myTurnModal, setMyTurnModal] = useState(null);
   const lastSeenTurnUidRef = useRef('');
+  const lastInitiativeRoundRef = useRef(0);
+  const [spellCastFlow, setSpellCastFlow] = useState(null);
+  const [levelUpV10Modal, setLevelUpV10Modal] = useState(null);
+  const prevHeroLevelRef = useRef(0);
   const [deathSaves, setDeathSaves] = useState({ successes: 0, failures: 0, lastRoll: null });
   const [mobileInboxQueue, setMobileInboxQueue] = useState([]);
   const [inboxHistoryOpen, setInboxHistoryOpen] = useState(false);
@@ -808,9 +812,32 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               if (card.uid && card.uid !== lastSeenTurnUidRef.current) {
                 lastSeenTurnUidRef.current = card.uid;
                 setMyTurnModal({ round: iData.round || 1, card });
+                try {
+                  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                    navigator.vibrate([120, 60, 120]);
+                  }
+                } catch {
+                  // ignore vibrate errors
+                }
               }
             } else {
               setMyTurnModal(null);
+            }
+            // Si avanzó la Ronda de Iniciativa, actualizar duración de efectos temporales en el héroe
+            const srvRound = Number(iData?.round || 0);
+            if (iData?.enabled && srvRound > 0) {
+              if (lastInitiativeRoundRef.current > 0 && srvRound > lastInitiativeRoundRef.current && found) {
+                const curEffs = Array.isArray(found.activeEffects) ? found.activeEffects : [];
+                if (curEffs.length > 0) {
+                  const ticked = curEffs
+                    .map((ef) => (typeof ef.duration === 'number' ? { ...ef, duration: ef.duration - 1 } : ef))
+                    .filter((ef) => typeof ef.duration !== 'number' || ef.duration > 0);
+                  if (ticked.length !== curEffs.length || JSON.stringify(ticked) !== JSON.stringify(curEffs)) {
+                    pushHeroUpdate({ ...found, activeEffects: ticked });
+                  }
+                }
+              }
+              lastInitiativeRoundRef.current = srvRound;
             }
           }
         } catch {
@@ -1068,7 +1095,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const defMod = activeEffects.reduce((acc, ef) => acc + (ef.defendMod || 0), 0);
   const spdMod = activeEffects.reduce((acc, ef) => acc + (ef.speedMod || 0), 0);
 
-  const equippedItems = (hero.inventory || []).filter((it) => it && it.equipped);
+  const equippedItems = (hero.inventory || []).filter((it) => it && it.equipped).map(enrichGearItem);
   let equipWeaponMaxDC = 0;
   let equipAtkBonus = 0;
   let equipDefBonus = 0;
@@ -1076,11 +1103,30 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   let equipPCBonus = 0;
   let equipPMBonus = 0;
 
+  // Conteo real de piezas de Armadura Metálica (Hierro/Acero) y bonos a Vientos de la Magia
+  const enrichedEquippedForMagic = equippedItems;
+  const metallicArmorCount = enrichedEquippedForMagic.filter((it) => {
+    const txt = `${it.material || ''} ${(it.properties || []).join(' ')} ${it.effectText || ''}`.toLowerCase();
+    const isNonMetal = txt.includes('no metálica') || txt.includes('no metalica') || txt.includes('mithril') || txt.includes('aleación rúnica');
+    if (isNonMetal) return false;
+    return txt.includes('armadura metálica') || txt.includes('armadura metalica') || txt.includes('metal pesado');
+  }).length;
+  const hasShieldEquipped = equippedItems.some((it) => getEquipSlotInfo(it).slot === 'shield');
+  const oneHandWeaponCount = equippedItems.filter((it) => getEquipSlotInfo(it).slot === 'weapon_1h').length;
+
+  const ignoreHeavyArmorPenalty =
+    hero.fqHeroId === 'fq_enano' ||
+    hero.fqHeroId === 'fq_caballero' ||
+    hero.fqHeroId === 'fq_guerrero_caos' ||
+    hero.fqHeroId === 'fq_herrero_runico';
+
   equippedItems.forEach((it) => {
     const rawDice = String(it.dice || '');
-    const rawText = `${it.name || ''} ${rawDice} ${it.effect || ''} ${it.traits || ''} ${it.notes || ''}`.toLowerCase();
+    const rawText = `${it.name || ''} ${rawDice} ${it.effectText || ''} ${it.effect || ''} ${it.traits || ''} ${it.notes || ''}`.toLowerCase();
     // Arma equipada: sustituye dados de ataque base si es mayor (ej. Espada Ancha 3 DC, Hacha Batalla 4 DC)
-    if (it.type === 'Arma' || /\b\d+\s*dc\b/i.test(rawDice)) {
+    if (it.atkDiceVal > 0) {
+      if (it.atkDiceVal > equipWeaponMaxDC) equipWeaponMaxDC = it.atkDiceVal;
+    } else if (it.type === 'Arma' || /\b\d+\s*dc\b/i.test(rawDice)) {
       const mAtk = it.attack ? Number(it.attack) : Number((rawDice.match(/(\d+)\s*dc/i) || [])[1] || 0);
       if (mAtk > equipWeaponMaxDC) equipWeaponMaxDC = mAtk;
     }
@@ -1090,7 +1136,9 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       if (mAtkPlus) equipAtkBonus += Number(mAtkPlus[1]);
     }
     // Defensa de Armaduras / Escudos / Yelmos / Accesorios (+1 Def, +2 Def)
-    if (it.defense) {
+    if (it.defDiceVal > 0) {
+      equipDefBonus += Number(it.defDiceVal);
+    } else if (it.defense) {
       equipDefBonus += Number(it.defense);
     } else {
       const mDef = rawDice.match(/\+(\d+)\s*(def|defensa)/i) || rawText.match(/\+(\d+)\s*(dc\s*def|dado.*defensa|def\b)/i);
@@ -1100,7 +1148,7 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     const mMovPlus = rawText.match(/\+(\d+)\s*(mov|casilla)/i);
     if (mMovPlus) equipMovBonus += Number(mMovPlus[1]);
     const mMovMinus = rawText.match(/-(\d+)\s*(mov|casilla)/i);
-    if (mMovMinus) equipMovBonus -= Number(mMovMinus[1]);
+    if (mMovMinus && !ignoreHeavyArmorPenalty) equipMovBonus -= Number(mMovMinus[1]);
     // Bonos de PC / PM en accesorios
     const mPC = rawText.match(/\+(\d+)\s*pc\b/i);
     if (mPC && it.type !== 'Poción' && it.type !== 'Consumible') equipPCBonus += Number(mPC[1]);
@@ -1108,23 +1156,51 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     if (mPM && it.type !== 'Poción' && it.type !== 'Consumible') equipPMBonus += Number(mPM[1]);
   });
 
+  // Pasivas automáticas de Clase conectadas en vivo a la Hoja del Héroe
+  const effHeroLevel = getHeroEffectiveLevel(hero);
+  let passiveAtkBonus = 0;
+  let passiveDefBonus = 0;
+  const activePassiveTags = [];
+  if (hero.fqHeroId === 'fq_bardo' && metallicArmorCount === 0 && !hasShieldEquipped) {
+    passiveDefBonus += 1;
+    activePassiveTags.push('🎵 Bardo Ligero (+1 Def)');
+  }
+  if (hero.fqHeroId === 'fq_berserker' && effHeroLevel >= 4 && (hero.currentPC ?? hero.maxPC) <= Math.floor((hero.maxPC || 6) / 2)) {
+    passiveAtkBonus += 1;
+    activePassiveTags.push('🩸 Frenesí de Sangre (+1 At)');
+  }
+  if (hero.fqHeroId === 'fq_matador' && oneHandWeaponCount >= 2) {
+    passiveAtkBonus += 1;
+    activePassiveTags.push('🪓 Doble Empuñadura (+1 At)');
+  }
+  if (hero.fqHeroId === 'fq_ogro') {
+    passiveAtkBonus += 1;
+    activePassiveTags.push('🦣 Brutalidad Ogra (+1 At)');
+  }
+
   const baseAttack = hero.attackDice || clsData?.baseAttackDice || 2;
-  const effectiveAttack = Math.max(1, Math.max(baseAttack, equipWeaponMaxDC) + equipAtkBonus + atkMod);
-  const effectiveDefend = Math.max(0, (hero.defendDice || clsData?.baseDefendDice || 2) + equipDefBonus + defMod);
+  const effectiveAttack = Math.max(1, (equipWeaponMaxDC > 0 ? equipWeaponMaxDC : baseAttack) + equipAtkBonus + passiveAtkBonus + atkMod);
+  const effectiveDefend = Math.max(0, (hero.defendDice || clsData?.baseDefendDice || 2) + equipDefBonus + passiveDefBonus + defMod);
   const effectiveSpeed = Math.max(1, (hero.speed || 8) + equipMovBonus + spdMod);
   const effectiveMaxPC = Math.max(1, (hero.maxPC || 6) + equipPCBonus);
   const effectiveMaxPM = Math.max(0, (hero.maxPM || 3) + equipPMBonus);
 
-  // Conteo real de piezas de Armadura Metálica (Hierro/Acero) y bonos a Vientos de la Magia
-  const enrichedEquippedForMagic = (hero.inventory || [])
-    .filter((it) => it && it.equipped)
-    .map(enrichGearItem);
-  const metallicArmorCount = enrichedEquippedForMagic.filter((it) => {
-    const txt = `${it.material || ''} ${(it.properties || []).join(' ')} ${it.effectText || ''}`.toLowerCase();
-    const isNonMetal = txt.includes('no metálica') || txt.includes('no metalica') || txt.includes('mithril') || txt.includes('aleación rúnica');
-    if (isNonMetal) return false;
-    return txt.includes('armadura metálica') || txt.includes('armadura metalica') || txt.includes('metal pesado');
-  }).length;
+  // Detectar subida de nivel automática para mostrar celebración + nuevos desbloqueos
+  useEffect(() => {
+    if (!hero) return;
+    if (prevHeroLevelRef.current > 0 && effHeroLevel > prevHeroLevelRef.current) {
+      const unlockedAb = getHeroProgressionAbilities(hero).find((a) => a.minLevel === effHeroLevel) || null;
+      const newlyEquippable = (hero.inventory || [])
+        .filter((it) => !it.equipped && getItemRequiredLevel(it) === effHeroLevel)
+        .map((it) => it.name);
+      setLevelUpV10Modal({
+        newLevel: effHeroLevel,
+        unlockedAb,
+        newlyEquippable,
+      });
+    }
+    prevHeroLevelRef.current = effHeroLevel;
+  }, [effHeroLevel]);
   const windsBonusFromGear = enrichedEquippedForMagic.reduce((sum, it) => {
     const txt = `${it.dice || ''} ${(it.properties || []).join(' ')} ${it.effectText || ''}`.toLowerCase();
     const m = txt.match(/\+(\d+)\s*(?:automático a todas tus tiradas de )?vientos/);
@@ -1385,47 +1461,73 @@ export default function PlayerMobileView({ initialPlayerParam }) {
     const notes = [];
 
     // Curación de PC (Bloqueada para No-Muertos: Vampiro / Guerrero de la Tumba)
-    const pcMatch = text.match(/\+(\d+)\s*pc/);
-    if (pcMatch || text.includes('curación') || text.includes('curacion') || text.includes('sanac')) {
+    const pcMatch = text.match(/\+(\d+)\s*pc/) || text.match(/recuperas\s+(\d+)\s*puntos?\s*de\s*cuerpo/);
+    if (pcMatch || text.includes('curación') || text.includes('curacion') || text.includes('agua de vida') || text.includes('restauración') || text.includes('restauracion') || text.includes('sanac')) {
       if (hero.fqHeroId === 'fq_vampiro' || hero.fqHeroId === 'fq_guerrero_tumba') {
         showToast('🩸 Eres No-Muerto: las pociones curativas normales no surten efecto sobre ti (usa Sangre / Nigromancia / Cementerio).');
         return;
       }
-      let heal = pcMatch ? Number(pcMatch[1]) : text.includes('mayor') ? 4 : 2;
+      let heal = pcMatch ? Number(pcMatch[1]) : text.includes('curación') || text.includes('curacion') || text.includes('mayor') ? 4 : 2;
       if (hasDelicateStomach) heal = Math.max(1, heal - 1);
       nextPC = Math.min(effectiveMaxPC, nextPC + heal);
       notes.push(`+${heal} PC`);
     }
 
     // Restauración de PM
-    const pmMatch = text.match(/\+(\d+)\s*pm/);
-    if (pmMatch || text.includes('clarividencia') || text.includes('maná') || text.includes('mana')) {
+    const pmMatch = text.match(/\+(\d+)\s*pm/) || text.match(/recuperas\s+(\d+)\s*puntos?\s*de\s*mente/);
+    if (pmMatch || text.includes('clarividencia') || text.includes('restauración') || text.includes('restauracion') || text.includes('maná') || text.includes('mana')) {
       const pmHeal = pmMatch ? Number(pmMatch[1]) : 2;
-      nextPM = Math.min(hero.maxPM, nextPM + pmHeal);
+      nextPM = Math.min(effectiveMaxPM, nextPM + pmHeal);
       notes.push(`+${pmHeal} PM`);
     }
 
-    // Buffs de pociones (Fuerza, Defensa/Piel de Piedra, Velocidad, Heroísmo)
-    if (text.includes('fuerza') || text.includes('heroísmo') || text.includes('heroismo') || text.includes('+2 dc ataque')) {
+    // Buffs de pociones reflejados EN VIVO en la Hoja del Héroe
+    if (text.includes('fuerza gélida') || text.includes('fuerza gelida')) {
+      nextEffects = [
+        ...nextEffects.filter((e) => e.id !== 'pot_gelida'),
+        { id: 'pot_gelida', label: '❄️ Fuerza Gélida (×2 Daño)', type: 'buff', duration: 1, attackMod: 1, note: 'Duplica la pérdida de PC causada por tu próximo ataque.' },
+      ];
+      notes.push('×2 Daño próximo ataque');
+    } else if (text.includes('fuerza') || text.includes('+2 dc ataque')) {
       nextEffects = [
         ...nextEffects.filter((e) => e.id !== 'pot_fuerza'),
         { id: 'pot_fuerza', label: '🧪 Poción de Fuerza (+2 DC Ataque)', type: 'buff', duration: 1, attackMod: 2, note: '+2 DC en tu próximo ataque.' },
       ];
       notes.push('+2 DC Ataque (1 turno)');
     }
-    if (text.includes('defensa') || text.includes('piel de piedra') || text.includes('resistencia')) {
+    if (text.includes('héroes') || text.includes('heroes') || text.includes('heroica') || text.includes('furia de combate')) {
+      nextEffects = [
+        ...nextEffects.filter((e) => e.id !== 'pot_heroes'),
+        { id: 'pot_heroes', label: '⚔️ Furia / Héroes (2 Ataques)', type: 'buff', duration: text.includes('furia') ? 3 : 1, attackMod: 1, note: 'Realizas 2 ataques por turno.' },
+      ];
+      notes.push('2 Ataques por turno');
+    }
+    if (text.includes('batalla')) {
+      nextEffects = [
+        ...nextEffects.filter((e) => e.id !== 'pot_batalla'),
+        { id: 'pot_batalla', label: '🎲 Poción de Batalla (Relanzar)', type: 'buff', duration: 1, note: 'Puedes repetir 1 vez los dados que quieras tras atacar.' },
+      ];
+      notes.push('Relanzar dados de ataque');
+    }
+    if (text.includes('defensa') || text.includes('piel de piedra') || text.includes('piel congelada') || text.includes('resistencia')) {
       nextEffects = [
         ...nextEffects.filter((e) => e.id !== 'pot_defensa'),
-        { id: 'pot_defensa', label: '🧪 Piel Reforzada (+2 DC Defensa)', type: 'buff', duration: 2, defendMod: 2, note: '+2 DC en defensa por 2 turnos.' },
+        { id: 'pot_defensa', label: '🛡️ Defensa Reforzada (+2 DC Defensa)', type: 'buff', duration: 2, defendMod: 2, note: '+2 DC en defensa por 2 turnos.' },
       ];
       notes.push('+2 DC Defensa (2 turnos)');
     }
-    if (text.includes('velocidad') || text.includes('rapidez')) {
+    if (text.includes('agilidad')) {
+      nextEffects = [
+        ...nextEffects.filter((e) => e.id !== 'pot_agilidad'),
+        { id: 'pot_agilidad', label: '💨 Agilidad (+5 Mov)', type: 'buff', duration: 1, speedMod: 5, note: '+5 movimiento o salta un foso automáticamente.' },
+      ];
+      notes.push('+5 Mov (1 turno)');
+    } else if (text.includes('velocidad') || text.includes('rapidez')) {
       nextEffects = [
         ...nextEffects.filter((e) => e.id !== 'pot_velocidad'),
-        { id: 'pot_velocidad', label: '🧪 Velocidad (+4 Mov)', type: 'buff', duration: 1, speedMod: 4, note: '+4 casillas de movimiento este turno.' },
+        { id: 'pot_velocidad', label: '⚡ Velocidad (+6 Mov)', type: 'buff', duration: 1, speedMod: 6, note: 'Dobla tus dados de movimiento este turno.' },
       ];
-      notes.push('+4 Mov (1 turno)');
+      notes.push('+6 Mov (1 turno)');
     }
     if (text.includes('antídoto') || text.includes('antidoto') || text.includes('veneno')) {
       nextEffects = nextEffects.filter((e) => e.type !== 'debuff');
@@ -1779,27 +1881,17 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       nextEffects = [...nextEffects.filter((e) => e.id !== sp.buff.id), sp.buff];
     }
 
-    // Actualizar spellRepeats (FetenQuest) o usedSpells (Clásico / Caos) en una sola escritura atómica
-    let nextSpellRepeats = spellRepeats;
+    // Actualizar spellRepeats (FetenQuest) o usedSpells (Clásico / Caos) al confirmar el paso final
+    const nextSpellRepeats = { ...spellRepeats };
     let nextUsedSpells = usedSpells;
     if (sp.fqSpellKey) {
       if (!keepPhaseAndPM) {
         const prevCount = Number(spellRepeats[sp.fqSpellKey] || 0);
-        nextSpellRepeats = { ...spellRepeats, [sp.fqSpellKey]: prevCount + 1 };
-        setSpellRepeats(nextSpellRepeats);
+        nextSpellRepeats[sp.fqSpellKey] = prevCount + 1;
       }
     } else if (!keepPhaseAndPM) {
       nextUsedSpells = [...usedSpells, sp.id];
     }
-
-    await pushHeroUpdate({
-      ...hero,
-      currentPC: nextPC,
-      currentPM: nextPM,
-      usedSpells: nextUsedSpells,
-      spellRepeats: nextSpellRepeats,
-      activeEffects: nextEffects,
-    });
 
     const modParts = [];
     if (chaosDisformidadBonus > 0) modParts.push(`+${chaosDisformidadBonus} Disformidad`);
@@ -1810,47 +1902,53 @@ export default function PlayerMobileView({ initialPlayerParam }) {
       ? `1D6 (Shock): ${d1}${modParts.length ? ` (${modParts.join(', ')})` : ''} = ${finalWindsRoll}`
       : `2D6 (${d1}+${d2})${modParts.length ? ` ${modParts.join(' ')}` : ''} = ${finalWindsRoll}`;
 
-    await notifyDMAction({
-      abilityName: `Hechizo [${sp.school}]: ${sp.name} (Vientos ${finalWindsRoll}${isCrit ? ' CRÍTICO' : isFumble ? ' PIFIA' : ''})`,
-      attackDice: isFumble ? 0 : finalSpellDice,
-      damageType: sp.isFire ? 'Fuego' : 'Mágico',
-      isMagic: true,
-      isFire: Boolean(sp.isFire),
-      isRanged: true,
-      description: `${isFumble ? '¡PIFIA! El hechizo falla.' : sp.desc} | Vientos (${diceFormula}): ${windText}${chaosOutcome ? ` | Vientos del Caos (${chaosOutcome.diceText}): ${chaosOutcome.text}` : ''}`,
-    });
+    // ¿Esta escuela salta Vientos de Magia? (Runas Enanas y Plegarias de Sigmar son estables)
+    const isStableMagic =
+      saberKey === 'runico' ||
+      (sp.school || '').toLowerCase().includes('runa') ||
+      (sp.school || '').toLowerCase().includes('plegaria');
 
-    setMobileInboxQueue((q) => [
-      ...q,
-      {
-        uid: `wind-${Date.now()}`,
-        kind: isFumble || chaosOutcome ? 'trap' : 'event',
-        icon: isCrit ? '🌟' : isFumble ? '💀' : '✨',
-        title: sp.name,
-        badge: isCrit
-          ? `🌟 ¡CRÍTICO 12! Lanzado SIN gastar uso ni PM`
-          : isFumble
-            ? `💀 ¡PIFIA! El hechizo falla (${saberLabel})`
-            : `✨ Hechizo Lanzado · ${saberLabel}`,
-        narrative: isFumble
-          ? 'La energía mágica se descontrola entre tus manos y el conjuro no llega a manifestarse.'
-          : sp.desc,
-        windsBox: {
-          saberLabel,
-          diceFormula,
-          text: windText,
-          isCrit,
-          isFumble,
-        },
-        chaosBox: chaosOutcome
-          ? {
-              reason: chaosOutcome.reason,
-              diceText: chaosOutcome.diceText,
-              text: chaosOutcome.text,
-            }
-          : null,
-      },
-    ]);
+    const commitSpellResult = async () => {
+      if (sp.fqSpellKey && !keepPhaseAndPM) {
+        setSpellRepeats(nextSpellRepeats);
+      }
+      await pushHeroUpdate({
+        ...hero,
+        currentPC: nextPC,
+        currentPM: nextPM,
+        usedSpells: nextUsedSpells,
+        spellRepeats: nextSpellRepeats,
+        activeEffects: nextEffects,
+      });
+
+      await notifyDMAction({
+        abilityName: isStableMagic
+          ? `Hechizo [${sp.school}]: ${sp.name}`
+          : `Hechizo [${sp.school}]: ${sp.name} (Vientos ${finalWindsRoll}${isCrit ? ' CRÍTICO' : isFumble ? ' PIFIA' : ''})`,
+        attackDice: isFumble && !isStableMagic ? 0 : finalSpellDice,
+        damageType: sp.isFire ? 'Fuego' : 'Mágico',
+        isMagic: true,
+        isFire: Boolean(sp.isFire),
+        isRanged: true,
+        description: isStableMagic
+          ? sp.desc
+          : `${isFumble ? '¡PIFIA! El hechizo falla.' : sp.desc} | Vientos (${diceFormula}): ${windText}${chaosOutcome ? ` | Vientos del Caos (${chaosOutcome.diceText}): ${chaosOutcome.text}` : ''}`,
+      });
+    };
+
+    // Abrir flujo paso a paso: 1) Vientos de Magia -> 2) Vientos del Caos (si aplica) -> 3) Hechizo limpio
+    setSpellCastFlow({
+      step: isStableMagic ? 'spell' : 'winds',
+      isStableMagic,
+      sp,
+      saberLabel,
+      diceFormula,
+      windText,
+      isCrit: isStableMagic ? false : isCrit,
+      isFumble: isStableMagic ? false : isFumble,
+      chaosOutcome: isStableMagic ? null : chaosOutcome,
+      commitSpellResult,
+    });
   };
 
   const rechargeSpellWithEther = async (spellId) => {
@@ -2182,6 +2280,193 @@ export default function PlayerMobileView({ initialPlayerParam }) {
           </div>
         )}
 
+        {/* Ventana PASO A PASO: Vientos de Magia → Vientos del Caos → Hechizo Limpio */}
+        {spellCastFlow && (
+          <div className="fixed inset-0 z-[145] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-md rounded-3xl border-2 border-purple-500/80 bg-stone-950 p-5 space-y-4 shadow-2xl">
+              {/* Indicador de pasos */}
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-stone-400">
+                <span>
+                  {spellCastFlow.step === 'winds'
+                    ? 'Paso 1 · Vientos de la Magia'
+                    : spellCastFlow.step === 'chaos'
+                    ? 'Paso 2 · Vientos del Caos'
+                    : spellCastFlow.isStableMagic
+                    ? 'Magia Estable · Hechizo'
+                    : 'Paso Final · Resolver Hechizo'}
+                </span>
+                <span className="text-purple-300">{spellCastFlow.sp?.school}</span>
+              </div>
+
+              {spellCastFlow.step === 'winds' && (
+                <div className="space-y-3">
+                  <div
+                    className={`p-4 rounded-2xl border-2 space-y-2 ${
+                      spellCastFlow.isCrit
+                        ? 'bg-emerald-950/60 border-emerald-400'
+                        : spellCastFlow.isFumble || spellCastFlow.chaosOutcome
+                        ? 'bg-rose-950/60 border-rose-500'
+                        : 'bg-purple-950/50 border-purple-500/70'
+                    }`}
+                  >
+                    <div className="text-xs font-black uppercase text-amber-300">
+                      🌬️ Vientos de la Magia ({spellCastFlow.saberLabel})
+                    </div>
+                    <div className="text-sm font-black text-white">{spellCastFlow.diceFormula}</div>
+                    <p className="text-xs text-stone-200 leading-relaxed">{spellCastFlow.windText}</p>
+                    {spellCastFlow.isCrit && (
+                      <div className="text-[11px] font-black text-emerald-300">
+                        🌟 ¡CRÍTICO 12! Lanzas el hechizo SIN gastar uso ni PM.
+                      </div>
+                    )}
+                    {spellCastFlow.isFumble && (
+                      <div className="text-[11px] font-black text-rose-300">
+                        💀 ¡PIFIA! El conjuro falla antes de manifestarse.
+                      </div>
+                    )}
+                  </div>
+
+                  {spellCastFlow.chaosOutcome ? (
+                    <button
+                      type="button"
+                      onClick={() => setSpellCastFlow((prev) => ({ ...prev, step: 'chaos' }))}
+                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-purple-600 hover:from-rose-500 hover:to-purple-500 text-white font-black text-xs cursor-pointer shadow-lg"
+                    >
+                      🌀 Se activaron Vientos del Caos → Resolver primero
+                    </button>
+                  ) : spellCastFlow.isFumble ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await spellCastFlow.commitSpellResult();
+                        setSpellCastFlow(null);
+                      }}
+                      className="w-full py-3 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white font-black text-xs cursor-pointer shadow-lg"
+                    >
+                      💀 Aceptar Pifia (El hechizo falla)
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSpellCastFlow((prev) => ({ ...prev, step: 'spell' }))}
+                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-black text-xs cursor-pointer shadow-lg"
+                    >
+                      ✨ Continuar y Resolver {spellCastFlow.sp?.name} →
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {spellCastFlow.step === 'chaos' && spellCastFlow.chaosOutcome && (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-2xl border-2 border-rose-500 bg-rose-950/70 space-y-2">
+                    <div className="text-xs font-black uppercase text-rose-300">
+                      🌀 Vientos del Caos ({spellCastFlow.chaosOutcome.diceText})
+                    </div>
+                    <div className="text-[11px] font-bold text-amber-200">
+                      Motivo: {spellCastFlow.chaosOutcome.reason}
+                    </div>
+                    <p className="text-xs text-white leading-relaxed">
+                      {spellCastFlow.chaosOutcome.text}
+                    </p>
+                  </div>
+
+                  {spellCastFlow.isFumble ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await spellCastFlow.commitSpellResult();
+                        setSpellCastFlow(null);
+                      }}
+                      className="w-full py-3 rounded-2xl bg-rose-700 hover:bg-rose-600 text-white font-black text-xs cursor-pointer shadow-lg"
+                    >
+                      ✅ Vientos del Caos resueltos (Hechizo cancelado por Pifia)
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSpellCastFlow((prev) => ({ ...prev, step: 'spell' }))}
+                      className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-emerald-600 hover:from-purple-500 hover:to-emerald-500 text-white font-black text-xs cursor-pointer shadow-lg"
+                    >
+                      ✅ Vientos del Caos resueltos · Continuar al Hechizo →
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {spellCastFlow.step === 'spell' && (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-2xl border-2 border-emerald-500/80 bg-gradient-to-b from-emerald-950/50 to-stone-950 space-y-2">
+                    <div className="text-lg font-display font-black text-emerald-200">
+                      ✨ {spellCastFlow.sp?.name}
+                    </div>
+                    <p className="text-xs text-stone-100 leading-relaxed">
+                      {spellCastFlow.sp?.desc}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await spellCastFlow.commitSpellResult();
+                      setSpellCastFlow(null);
+                      showToast(`✨ Lanzaste ${spellCastFlow.sp?.name}`);
+                    }}
+                    className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer shadow-lg"
+                  >
+                    ✅ Aplicar Hechizo y Avisar al DM
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Ventana épica de ¡SUBISTE DE NIVEL! */}
+        {levelUpV10Modal && (
+          <div
+            className="fixed inset-0 z-[142] bg-black/80 backdrop-blur-sm flex items-center justify-center p-5"
+            onClick={() => setLevelUpV10Modal(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-3xl border-2 border-amber-400 bg-gradient-to-b from-amber-950 via-stone-950 to-stone-950 p-6 text-center space-y-3.5 shadow-[0_0_50px_rgba(245,158,11,0.45)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="text-5xl">🏆</div>
+              <h2 className="font-display text-2xl font-black text-amber-300">
+                ¡SUBISTE A NIVEL {levelUpV10Modal.newLevel}!
+              </h2>
+              {levelUpV10Modal.unlockedAb && (
+                <div className="p-3 rounded-2xl bg-emerald-950/60 border border-emerald-500/70 text-left text-xs space-y-1">
+                  <div className="text-[10px] font-black uppercase text-emerald-300">
+                    ⚡ Nueva Habilidad Desbloqueada
+                  </div>
+                  <div className="font-black text-white">
+                    {levelUpV10Modal.unlockedAb.icon} {levelUpV10Modal.unlockedAb.name}
+                  </div>
+                  <p className="text-[11px] text-stone-200">{levelUpV10Modal.unlockedAb.summary}</p>
+                </div>
+              )}
+              {levelUpV10Modal.newlyEquippable.length > 0 && (
+                <div className="p-3 rounded-2xl bg-sky-950/60 border border-sky-500/70 text-left text-xs space-y-1">
+                  <div className="text-[10px] font-black uppercase text-sky-300">
+                    🔓 ¡Ya puedes equipar de tu mochila!
+                  </div>
+                  <div className="text-stone-100 font-bold">
+                    {levelUpV10Modal.newlyEquippable.join(', ')}
+                  </div>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setLevelUpV10Modal(null)}
+                className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg"
+              >
+                ✨ ¡Genial!
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Notificación rápida de acciones (pociones, hechizos, habilidades, intercambio) */}
         {actionToast && (
           <div className="mt-2 p-2 rounded-xl bg-emerald-700/95 border border-emerald-400/60 text-white text-xs font-bold text-center shadow-lg">
@@ -2420,16 +2705,19 @@ export default function PlayerMobileView({ initialPlayerParam }) {
               </div>
             )}
 
-            {/* Stats de Combate HQ (actualizados en vivo con Buffs/Debuffs) */}
+            {/* Stats de Combate HQ (actualizados en vivo con Equipo, Pasivas y Buffs/Debuffs) */}
             <div className="grid grid-cols-4 gap-2 text-center">
               <div className="p-2.5 rounded-xl bg-red-950/30 border border-red-900/50">
                 <div className="text-[10px] text-stone-400">ATAQUE</div>
                 <div className="font-black text-lg text-red-300">
                   {effectiveAttack} DC
                 </div>
-                {atkMod !== 0 && (
-                  <div className={`text-[10px] font-bold ${atkMod > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    ({atkMod > 0 ? `+${atkMod}` : atkMod})
+                {(atkMod !== 0 || equipWeaponMaxDC > 0 || passiveAtkBonus > 0) && (
+                  <div className="text-[9px] font-bold text-emerald-300 leading-tight">
+                    {equipWeaponMaxDC > 0 ? `Arma ${equipWeaponMaxDC}` : `Base ${baseAttack}`}
+                    {equipAtkBonus + passiveAtkBonus + atkMod !== 0
+                      ? ` ${equipAtkBonus + passiveAtkBonus + atkMod > 0 ? '+' : ''}${equipAtkBonus + passiveAtkBonus + atkMod}`
+                      : ''}
                   </div>
                 )}
               </div>
@@ -2438,9 +2726,12 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 <div className="font-black text-lg text-amber-200">
                   {effectiveDefend} DC
                 </div>
-                {defMod !== 0 && (
-                  <div className={`text-[10px] font-bold ${defMod > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    ({defMod > 0 ? `+${defMod}` : defMod})
+                {(defMod !== 0 || equipDefBonus > 0 || passiveDefBonus > 0) && (
+                  <div className="text-[9px] font-bold text-emerald-300 leading-tight">
+                    Base {hero.defendDice || clsData?.baseDefendDice || 2}
+                    {equipDefBonus + passiveDefBonus + defMod !== 0
+                      ? ` ${equipDefBonus + passiveDefBonus + defMod > 0 ? '+' : ''}${equipDefBonus + passiveDefBonus + defMod}`
+                      : ''}
                   </div>
                 )}
               </div>
@@ -3313,10 +3604,41 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                                   setUsesLeft(nextUses);
                                   const patch = { ...hero, usesLeft: nextUses };
                                   if (ab.healPC) {
-                                    patch.currentPC = Math.min(hero.maxPC, (hero.currentPC ?? hero.maxPC) + ab.healPC);
+                                    patch.currentPC = Math.min(effectiveMaxPC, (hero.currentPC ?? effectiveMaxPC) + ab.healPC);
                                   }
                                   if (ab.healPM) {
-                                    patch.currentPM = Math.min(hero.maxPM, (hero.currentPM ?? hero.maxPM) + ab.healPM);
+                                    patch.currentPM = Math.min(effectiveMaxPM, (hero.currentPM ?? effectiveMaxPM) + ab.healPM);
+                                  }
+                                  // Conectar buffs temporales de habilidades directo a la Hoja del Héroe
+                                  const abTxt = `${ab.name} ${ab.summary} ${ab.effect}`.toLowerCase();
+                                  const nextEffs = [...activeEffects];
+                                  let addedBuff = null;
+                                  if (ab.id === 'barb_furia') {
+                                    addedBuff = { id: 'ab_furia', label: '🔥 Furia del Norte (+1 At / +1 Def)', type: 'buff', duration: 1, attackMod: 1, defendMod: 1, note: '+1 DC Ataque y Defensa este turno.' };
+                                  } else if (ab.id === 'enano_muralla') {
+                                    addedBuff = { id: 'ab_muralla', label: '⛰️ Muralla Inquebrantable (+2 Def)', type: 'buff', duration: 1, defendMod: 2, note: '+2 DC Defensa y bloqueas con Escudos Negros.' };
+                                  } else if (ab.id === 'elfo_paso_agil') {
+                                    addedBuff = { id: 'ab_paso', label: '💨 Paso Élfico (+2 Mov)', type: 'buff', duration: 1, speedMod: 2, note: '+2 movimiento y cruzas casillas ocupadas.' };
+                                  } else if (ab.id === 'elfo_hoja_arcana' || ab.id === 'caz_marca') {
+                                    addedBuff = { id: `ab_${ab.id}`, label: `${ab.icon} ${ab.name} (+1 At)`, type: 'buff', duration: 2, attackMod: 1, note: ab.summary };
+                                  } else if (ab.id === 'mago_escudo_arcano') {
+                                    addedBuff = { id: 'ab_escudo_arc', label: '🛡️ Escudo Arcano (+2 Def)', type: 'buff', duration: 1, defendMod: 2, note: '+2 DC Defensa.' };
+                                  } else if (ab.id === 'bers_enfurecer') {
+                                    patch.currentPC = Math.max(1, (hero.currentPC ?? effectiveMaxPC) - 1);
+                                    addedBuff = { id: 'ab_enfurecer', label: '😡 Enfurecer (+2 At)', type: 'buff', duration: 1, attackMod: 2, note: '+2 DC Ataque este turno.' };
+                                  } else if (ab.id === 'dru_forma_salvaje') {
+                                    addedBuff = { id: 'ab_salvaje', label: '🐺 Forma Salvaje (+1 At / +2 Mov)', type: 'buff', duration: 2, attackMod: 1, speedMod: 2, note: 'Forma bestia por 2 turnos.' };
+                                  } else if (ab.id === 'orco_waaagh') {
+                                    addedBuff = { id: 'ab_waaagh', label: '💚 ¡WAAAGH! (+1 At / +2 Mov)', type: 'buff', duration: 1, attackMod: 1, speedMod: 2, note: '+1 DC Ataque y +2 Movimiento.' };
+                                  } else if (ab.id === 'sac_castigo' || ab.id === 'cb_sentencia') {
+                                    addedBuff = { id: `ab_${ab.id}`, label: `${ab.icon} ${ab.name} (+2 At)`, type: 'buff', duration: 1, attackMod: 2, note: ab.summary };
+                                  } else if (ab.id === 'vamp_frenesi') {
+                                    addedBuff = { id: 'ab_vamp_fren', label: '👹 Frenesí Vampírico (+1 At)', type: 'buff', duration: 2, attackMod: 1, note: 'Impactas con Calaveras y Escudos Negros y robas vida.' };
+                                  } else if (abTxt.includes('+1 dc') && abTxt.includes('ataque')) {
+                                    addedBuff = { id: `ab_${ab.id}`, label: `${ab.icon} ${ab.name} (+1 At)`, type: 'buff', duration: 1, attackMod: 1, note: ab.summary };
+                                  }
+                                  if (addedBuff) {
+                                    patch.activeEffects = [...nextEffs.filter((e) => e.id !== addedBuff.id), addedBuff];
                                   }
                                   await pushHeroUpdate(patch);
 

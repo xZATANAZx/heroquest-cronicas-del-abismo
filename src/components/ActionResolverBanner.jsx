@@ -125,8 +125,8 @@ export default function ActionResolverBanner({
   };
 
   return (
-    <div className="no-print max-w-7xl w-full mx-auto px-4 pt-4">
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/90 via-red-950/80 to-stone-950 border-2 border-amber-500 shadow-2xl space-y-3">
+    <div className="no-print fixed top-14 left-1/2 -translate-x-1/2 z-[210] w-[calc(100%-2rem)] max-w-2xl max-h-[82vh] overflow-y-auto drop-shadow-[0_12px_36px_rgba(0,0,0,0.85)]">
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/95 via-red-950/95 to-stone-950/95 backdrop-blur-md border-2 border-amber-400 shadow-2xl space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 text-black flex items-center justify-center shrink-0">
