@@ -695,6 +695,27 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const prevStateRef = useRef({ level: null, invCount: null, gold: null, maxPC: null, maxPM: null });
   const mainScrollRef = useRef(null);
 
+  // Detectar subida de nivel automática (siempre antes de cualquier early return para respetar Rules of Hooks)
+  const topEffHeroLevel = hero ? getHeroEffectiveLevel(hero) : 0;
+  useEffect(() => {
+    if (!hero) {
+      prevHeroLevelRef.current = 0;
+      return;
+    }
+    if (prevHeroLevelRef.current > 0 && topEffHeroLevel > prevHeroLevelRef.current) {
+      const unlockedAb = getHeroProgressionAbilities(hero).find((a) => a.minLevel === topEffHeroLevel) || null;
+      const newlyEquippable = (hero.inventory || [])
+        .filter((it) => !it.equipped && getItemRequiredLevel(it) === topEffHeroLevel)
+        .map((it) => it.name);
+      setLevelUpV10Modal({
+        newLevel: topEffHeroLevel,
+        unlockedAb,
+        newlyEquippable,
+      });
+    }
+    prevHeroLevelRef.current = topEffHeroLevel;
+  }, [hero?.id, topEffHeroLevel]);
+
   const fetchLatest = async () => {
     try {
       const res = await fetch('/api/heroes', { cache: 'no-store' });
@@ -1185,22 +1206,6 @@ export default function PlayerMobileView({ initialPlayerParam }) {
   const effectiveMaxPC = Math.max(1, (hero.maxPC || 6) + equipPCBonus);
   const effectiveMaxPM = Math.max(0, (hero.maxPM || 3) + equipPMBonus);
 
-  // Detectar subida de nivel automática para mostrar celebración + nuevos desbloqueos
-  useEffect(() => {
-    if (!hero) return;
-    if (prevHeroLevelRef.current > 0 && effHeroLevel > prevHeroLevelRef.current) {
-      const unlockedAb = getHeroProgressionAbilities(hero).find((a) => a.minLevel === effHeroLevel) || null;
-      const newlyEquippable = (hero.inventory || [])
-        .filter((it) => !it.equipped && getItemRequiredLevel(it) === effHeroLevel)
-        .map((it) => it.name);
-      setLevelUpV10Modal({
-        newLevel: effHeroLevel,
-        unlockedAb,
-        newlyEquippable,
-      });
-    }
-    prevHeroLevelRef.current = effHeroLevel;
-  }, [effHeroLevel]);
   const windsBonusFromGear = enrichedEquippedForMagic.reduce((sum, it) => {
     const txt = `${it.dice || ''} ${(it.properties || []).join(' ')} ${it.effectText || ''}`.toLowerCase();
     const m = txt.match(/\+(\d+)\s*(?:automático a todas tus tiradas de )?vientos/);
