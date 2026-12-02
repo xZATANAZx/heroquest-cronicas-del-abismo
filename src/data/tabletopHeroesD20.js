@@ -58,6 +58,12 @@ export const D20_TABLETOP_RULES = {
   craftingRule: 'Forja (Armas/Armaduras): 1D20 + FUE · Accesorios Rúnicos y Pociones: 1D20 + MEN (CD 12 Común · CD 15 Raro · CD 18 Épico · 20 = Obra Maestra).',
 };
 
+export const SPELL_AND_ABILITY_USAGE_RULES = [
+  '📜 Pergaminos de Hechizo: Son de UN SOLO USO; al lanzarlos se consumen y se descartan.',
+  '🔮 Hechizos de Héroe / Rúnicos: Se recuperan entre misiones (al volver a Ciudad). Durante un reto solo pueden recargarse con objetos como Pócima de Recuerdo o Pócima de Sabiduría Ancestral.',
+  '⚡ Habilidades de Héroe: Muchas están limitadas a 1 uso por misión (o tienen condiciones específicas para recargarse/activarse en el reto). Pueden recuperarse en plena misión con efectos como la Pócima de Sabiduría Ancestral (máx. 1 vez por misión).',
+];
+
 export const PORTABILITY_AND_EQUIP_RULES = [
   '✋ Manos: 1 Arma a 2 Manos (NO combinable con Escudo) O 1 Arma de 1 Mano + Escudo (+2 CA) / 2ª Arma ligera.',
   '🛡️ Armadura sin repetir piezas: máx. 1 Cabeza, 1 Torso, 1 Capa, 1 Brazales, 1 Botas, 2 Anillos y 1 Amuleto.',

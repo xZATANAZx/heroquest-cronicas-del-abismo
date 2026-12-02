@@ -5,6 +5,7 @@ import {
   D20_TABLETOP_RULES,
   POLYHEDRAL_DICE_GUIDE,
   PORTABILITY_AND_EQUIP_RULES,
+  SPELL_AND_ABILITY_USAGE_RULES,
   formatModSigned,
   getAllTabletopHeroes,
   getArmoryDndMeta,
@@ -650,10 +651,13 @@ export default function TabletopPrintStudio() {
               </div>
             </div>
 
-            {/* Pie de Referencia Rápida D4–D20 + Rangos + Vientos */}
+            {/* Pie de Referencia Rápida D4–D20 + Rangos + Vientos + Reglas de Usos */}
             <div className="border-2 border-stone-900 rounded-xl p-2.5 bg-stone-100 text-[10px] text-stone-800 space-y-1">
               <div>
                 <strong>🎲 Dados D&D:</strong> D20 Ataque/Pruebas (CD 10/15/20 · 20 Crítico daño ×2) · D4 Dagas/Agujas · D6 Espada corta/Fuego/Vientos 2D6 · D8 Marciales/Curar · D10 Alabarda/Oro 2D10×5 · D12 Mandoble/Gran Hacha.
+              </div>
+              <div>
+                <strong>📜 Usos y Recuperación:</strong> <em>Pergaminos</em> = 1 solo uso (se descartan). <em>Hechizos/Runas</em> = se recuperan entre misiones (en reto solo con Pócima de Recuerdo o Sabiduría Ancestral). <em>Habilidades</em> = 1/misión o según condición (recargable con Pócima de Sabiduría Ancestral, máx. 1/misión).
               </div>
               <div>
                 <strong>🏅 Rangos FetenQuest (por Retos):</strong> R1 Aprendiz (0) · R2 Aventurero (7) · R3 Veterano (14) · R4 Defensor (21) · R5 Renombrado (28) · R6 Inspirador (35).
@@ -778,9 +782,11 @@ export default function TabletopPrintStudio() {
 
             {catalogSection === 'scrolls' && (
               <>
-                <div className="border-b-2 border-stone-900 pb-2">
+                <div className="border-b-2 border-stone-900 pb-2 space-y-1">
                   <h2 className="text-xl font-black">📜 20 PERGAMINOS MÁGICOS OFICIALES (FETENQUEST 4.1)</h2>
-                  <p className="text-xs text-stone-600">Se consumen tras 1 uso (cualquier héroe que sepa leer puede usarlos según reglas oficiales).</p>
+                  {SPELL_AND_ABILITY_USAGE_RULES.map((rule, idx) => (
+                    <p key={idx} className="text-[11px] text-stone-700">{rule}</p>
+                  ))}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {FQ_SCROLLS_DETAILED.map((sc, idx) => (

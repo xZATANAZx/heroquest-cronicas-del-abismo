@@ -310,7 +310,7 @@ export default function CityHubPanel({ showToast }) {
               <ScrollText className="w-5 h-5" /> Librería Arcana · 20 Pergaminos Mágicos Oficiales (FetenQuest 4.1)
             </h3>
             <p className="text-xs text-stone-300 mt-0.5">
-              Los pergaminos se consumen tras 1 uso. También puedes consultar e imprimir las {(FQ_SPELL_SCHOOLS || []).length} Escuelas de Magia completas en la pestaña <strong>Héroes y Hojas (Papel)</strong>.
+              <strong>Pergaminos:</strong> son de 1 solo uso (al lanzarlos se consumen y se descartan). <strong>Hechizos / Runas / Habilidades:</strong> se recuperan entre misiones; en plena misión solo con Pócima de Recuerdo o Pócima de Sabiduría Ancestral (máx. 1/misión).
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1">
