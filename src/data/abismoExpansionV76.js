@@ -420,7 +420,7 @@ export const ABISMO_EXTRA_TREASURES_V76 = [
       },
       {
         label: '🙏 Dejarlo intacto y rezar una plegaria',
-        effectTag: '+1 Fama y +1 PM',
+        effectTag: '+1 PM',
         outcome: {
           fameDelta: 1,
           pmDelta: 1,
@@ -835,7 +835,7 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
     choices: [
       {
         label: '⚔️ Desenfundar armas — ¡Que lo intente!',
-        effectTag: '+1 Fama · Invoca al Cazador Rival en el tablero',
+        effectTag: 'Invoca al Cazador Rival en el tablero',
         outcome: {
           fameDelta: 1,
           narrative: 'El rival sonríe bajo la capucha y salta al combate.',
@@ -958,7 +958,7 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
     choices: [
       {
         label: '❤️ Compartir vendas y aceptarlo como aliado temporal',
-        effectTag: '+1 Fama y +1 Pócima de Curación',
+        effectTag: '+1 Pócima de Curación',
         outcome: {
           fameDelta: 1,
           items: [
@@ -1003,7 +1003,7 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
       },
       {
         label: '🔨 Romper el espejo de un golpe',
-        effectTag: '+1 Fama y +30 MO',
+        effectTag: '+30 MO',
         outcome: {
           fameDelta: 1,
           gold: 30,
@@ -1018,7 +1018,7 @@ export const ABISMO_EXTRA_TWISTS_V76 = [
     title: '¡Cuerno de Guerra en las Profundidades!',
     narrative:
       'Un sonido grave y prolongado retumba por todos los pasillos. Las botas pesadas de refuerzos enemigos se acercan a toda prisa desde la zona oscura.',
-    mechanicNote: 'Coloca un Orco Guerrero en el pasillo más cercano a los héroes. Si lo abaten en 1 turno, ganan +1 Fama.',
+    mechanicNote: 'Coloca un Orco Guerrero en el pasillo más cercano a los héroes. Si lo abaten en 1 turno, ganan +30 MO.',
     boardSpawn: { kind: 'monster', type: 'orc', monsterId: 'orco', label: 'Refuerzo del Cuerno' },
   },
 ];
@@ -1137,7 +1137,7 @@ export const ABISMO_EXTRA_CLUES_V76 = [
       choices: [
         {
           label: '❤️ Curar sus heridas y preguntar por el botín',
-          effectTag: '+1 Fama y +45 MO',
+          effectTag: '+45 MO',
           outcome: { fameDelta: 1, goldDelta: 45, narrative: 'Agradecido, te entrega parte de su oro y te desea suerte.' },
         },
         {
@@ -1308,7 +1308,7 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
       },
       {
         label: '🔨 Profanar y destruir el altar',
-        effectTag: '+1 Fama y +30 MO',
+        effectTag: '+30 MO',
         outcome: {
           fameDelta: 1,
           gold: 30,
@@ -1335,7 +1335,7 @@ export const ABISMO_EXTRA_BIOMES_V76 = [
     choices: [
       {
         label: '🗡️ Afilar tu arma en la piedra rúnica',
-        effectTag: '+1 Chatarra de Acero y +1 Fama',
+        effectTag: '+1 Chatarra de Acero',
         outcome: {
           fameDelta: 1,
           gold: 30,
@@ -1464,7 +1464,7 @@ export const ABISMO_EXTRA_HALLWAYS_V76 = [
       },
       {
         label: '⚔️ ¡Cargar por sorpresa!',
-        effectTag: '+1 Fama · Invoca al Patrullero Orco en el tablero',
+        effectTag: 'Invoca al Patrullero Orco en el tablero',
         outcome: {
           fameDelta: 1,
           narrative: '¡El factor sorpresa es vuestro! Coloca al Orco en el corredor.',
@@ -1500,7 +1500,7 @@ export const ABISMO_EXTRA_HALLWAYS_V76 = [
     choices: [
       {
         label: '🙏 Recoger su medallón para entregarlo a su familia',
-        effectTag: '+1 Fama y +1 PM',
+        effectTag: '+1 PM',
         outcome: {
           fameDelta: 1,
           pmDelta: 1,

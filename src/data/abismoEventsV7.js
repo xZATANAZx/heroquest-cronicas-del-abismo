@@ -24,7 +24,7 @@ export function cleanNarrativeText(text = '') {
     .replace(/GUARIDA OPCIONAL\s*\([^)]*\)\s*:\s*/gi, '')
     .replace(/\((?:FUE|AGI|MEN|SUE)\s*CD\s*\d+[^)]*\)/gi, '')
     .replace(/\((?:AT|DF|PC|PM)\s*\d+[^)]*\)/gi, '')
-    .replace(/\([+\-−]\d+\s*(?:PC|PM|MO|DC|Fama|XP)[^)]*\)/gi, '')
+    .replace(/\([+\-−]\d+\s*(?:PC|PM|MO|DC|Oro|XP)[^)]*\)/gi, '')
     .replace(/\(Inmune al Aturdimiento[^)]*\)/gi, '')
     .replace(/\(Respuesta del Puzzle:[^)]*\)/gi, '')
     .replace(/\s{2,}/g, ' ')
@@ -254,7 +254,7 @@ export const ABISMO_EVENTS_AND_LAIRS_V7 = [
     id: 'ev7_altar', type: 'Evento', icon: '🕯️', title: 'Altar de la Llama Plateada',
     d20Check: { skill: 'Arcano / Investigación', pillar: 'MEN', cd: 12 },
     narrative: 'Un brasero antiguo arde con fuego frío sin consumir madera. Si descifras la inscripción sagrada puedes recibir su bendición.',
-    successOutcome: { pcDelta: 2, pmDelta: 1, fameDelta: 1, narrative: 'La llama fría sana tus heridas: recuperas +2 PC, +1 PM y ganas +1 Fama.' },
+    successOutcome: { pcDelta: 2, pmDelta: 1, fameDelta: 1, narrative: 'La llama fría sana tus heridas: recuperas +2 PC, +1 PM y ganas +30 MO.' },
     failOutcome: { pcDelta: -1, narrative: 'Pronuncias mal la runa y una chispa te quema las manos (−1 PC).' },
   },
   {
@@ -503,7 +503,7 @@ export const ABISMO_CLUE_EVENTS_V7 = [
     successOutcome: {
       fameDelta: 1,
       statusAdded: { id: 'punto_debil', label: 'Debilidad del Jefe (+1 DC)', desc: '+1 DC al atacar al jefe de esta misión.', duration: 99 },
-      narrative: '¡Descifras el punto débil! Ganas +1 DC contra el jefe de esta misión y +1 Fama.',
+      narrative: '¡Descifras el punto débil! Ganas +1 DC contra el jefe de esta misión.',
     },
     failOutcome: { narrative: 'La inscripción está demasiado desgastada y no logras sacar ninguna ventaja.' },
   },
@@ -527,7 +527,7 @@ export const ABISMO_EPIC_TWISTS_V7 = [
   {
     id: 'tw_blessing', icon: '🌟', title: '¡Intervención de Sigmar!',
     narrative: 'Cuando todo parece perdido, un rayo dorado rompe la oscuridad de la mazmorra envolviendo a todo el grupo en una luz cálida y renovadora.',
-    mechanicNote: 'Todos los héroes recuperan +2 PC, +1 PM y ganan +1 Fama.',
+    mechanicNote: 'Todos los héroes recuperan +2 PC, +1 PM y ganan +30 MO.',
     defaultAllHeroes: true,
     pcDelta: 2,
     pmDelta: 1,
@@ -589,7 +589,7 @@ const PROC_HALLWAY_SEEDS = [
     title: 'Telaraña de Hilo Metálico',
     d20Check: { skill: 'Agilidad / Sigilo', pillar: 'AGI', cd: 13 },
     narrative: 'Unos hilos tensos cruzan el pasillo conectados a campanillas oxidadas que alertarían a los monstruos cercanos.',
-    successOutcome: { fameDelta: 1, narrative: 'Cortas los hilos en silencio absoluto sin alertar a nadie (+1 Fama).' },
+    successOutcome: { fameDelta: 1, narrative: 'Cortas los hilos en silencio absoluto sin alertar a nadie (+30 MO).' },
     failOutcome: { narrative: 'Las campanillas suenan con estrépito atrayendo a un explorador enemigo al pasillo.' },
     boardSpawn: { kind: 'monster', type: 'goblin', label: 'Goblin Alertado' },
   },

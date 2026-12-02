@@ -612,6 +612,36 @@ export default function TacticalBoard({
   }, [draftedZargonSkills]);
 
   const [initiativeOpen, setInitiativeOpen] = useState(false);
+  const [tabletopNamesInput, setTabletopNamesInput] = useState(() => {
+    try {
+      return localStorage.getItem('hq_tabletop_players_v1') || 'Bárbaro, Enano, Elfo, Mago';
+    } catch {
+      return 'Bárbaro, Enano, Elfo, Mago';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('hq_tabletop_players_v1', tabletopNamesInput);
+    } catch {
+      // ignore
+    }
+  }, [tabletopNamesInput]);
+
+  const getInitiativeActors = () => {
+    const manualNames = tabletopNamesInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (manualNames.length > 0) {
+      return manualNames.map((name, i) => ({
+        id: `tbl_${i}_${name.toLowerCase().replace(/\s+/g, '_')}`,
+        name,
+        className: 'Mesa Física',
+      }));
+    }
+    return heroes;
+  };
+
   const [initiative, setInitiative] = useState({
     enabled: false,
     round: 1,
@@ -644,7 +674,7 @@ export default function TacticalBoard({
         syncInitiativeToServer(off);
         return off;
       }
-      const freshDeck = buildInitiativeDeck(heroes, { zargonWaveCount: prev.zargonWaveCount });
+      const freshDeck = buildInitiativeDeck(getInitiativeActors(), { zargonWaveCount: prev.zargonWaveCount });
       const [firstCard, ...rest] = freshDeck;
       const next = {
         ...prev,
@@ -666,7 +696,7 @@ export default function TacticalBoard({
     setInitiative((prev) => {
       const merged = { ...prev, ...patch };
       if (merged.enabled) {
-        const fresh = buildInitiativeDeck(heroes, { zargonWaveCount: merged.zargonWaveCount });
+        const fresh = buildInitiativeDeck(getInitiativeActors(), { zargonWaveCount: merged.zargonWaveCount });
         const [firstCard, ...rest] = fresh;
         merged.currentCard = firstCard || null;
         merged.deck = rest;
@@ -703,7 +733,7 @@ export default function TacticalBoard({
   const startNewInitiativeRound = () => {
     setInitiative((prev) => {
       const nextRound = prev.round + 1;
-      const freshDeck = buildInitiativeDeck(heroes, {
+      const freshDeck = buildInitiativeDeck(getInitiativeActors(), {
         zargonWaveCount: prev.zargonWaveCount,
       });
       const [firstCard, ...rest] = freshDeck;
@@ -740,7 +770,7 @@ export default function TacticalBoard({
 
   const resetInitiativeDeck = () => {
     setInitiative((prev) => {
-      const freshDeck = buildInitiativeDeck(heroes, {
+      const freshDeck = buildInitiativeDeck(getInitiativeActors(), {
         zargonWaveCount: prev.zargonWaveCount,
         includeTwistCard: prev.includeTwistCard,
       });
@@ -3572,24 +3602,24 @@ export default function TacticalBoard({
               </div>
 
               <div className="grid grid-cols-5 gap-1.5 text-center text-xs">
+                <div className="p-1.5 rounded-lg bg-amber-950/60 border border-amber-800/60">
+                  <div className="text-[9px] text-stone-400">CA</div>
+                  <div className="font-black text-amber-200">{selectedMonsterObj.scaled.dndAC ?? (10 + selectedMonsterObj.scaled.scaledDef)}</div>
+                </div>
                 <div className="p-1.5 rounded-lg bg-red-950/60 border border-red-800/60">
                   <div className="text-[9px] text-stone-400">ATQ</div>
-                  <div className="font-black text-red-300">{selectedMonsterObj.scaled.scaledAt} DC</div>
+                  <div className="font-black text-red-300">+{selectedMonsterObj.scaled.dndAtkBonus ?? (2 + selectedMonsterObj.scaled.scaledAt)}</div>
                 </div>
-                <div className="p-1.5 rounded-lg bg-amber-950/60 border border-amber-800/60">
-                  <div className="text-[9px] text-stone-400">DEF</div>
-                  <div className="font-black text-amber-200">{selectedMonsterObj.scaled.scaledDef} DC</div>
+                <div className="p-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60">
+                  <div className="text-[9px] text-stone-400">DAÑO</div>
+                  <div className="font-black text-rose-200 text-[11px]">{selectedMonsterObj.scaled.dndDmgDice || '1D6+2'}</div>
                 </div>
                 <div className="p-1.5 rounded-lg bg-stone-900 border border-stone-700">
                   <div className="text-[9px] text-stone-400">MOV</div>
                   <div className="font-black text-stone-100">{selectedMonsterObj.scaled.mov}</div>
                 </div>
-                <div className="p-1.5 rounded-lg bg-cyan-950/50 border border-cyan-800/50">
-                  <div className="text-[9px] text-stone-400">PM</div>
-                  <div className="font-black text-cyan-300">{selectedMonsterObj.scaled.pm}</div>
-                </div>
                 <div className="p-1.5 rounded-lg bg-emerald-950/50 border border-emerald-700/60">
-                  <div className="text-[9px] text-stone-400">VIDA</div>
+                  <div className="text-[9px] text-stone-400">HP</div>
                   <div className="font-black text-white">
                     {selectedMonsterObj.currentPC}/{selectedMonsterObj.scaled.scaledPC}
                   </div>
@@ -3768,7 +3798,15 @@ export default function TacticalBoard({
                   }
                   className="flex-1 py-2 rounded-xl bg-red-950 hover:bg-red-900 border border-red-700 text-red-200 font-black text-xs cursor-pointer"
                 >
-                  -2 PC
+                  -2 HP
+                </button>
+                <button
+                  onClick={() =>
+                    adjustQuickHP(selectedMonsterObj.key, selectedMonsterObj.scaled.scaledPC, -5)
+                  }
+                  className="flex-1 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-600 text-rose-100 font-black text-xs cursor-pointer"
+                >
+                  -5 HP
                 </button>
                 <button
                   onClick={() =>
@@ -5959,6 +5997,8 @@ export default function TacticalBoard({
         open={initiativeOpen}
         onClose={() => setInitiativeOpen(false)}
         heroes={heroes}
+        tabletopNamesInput={tabletopNamesInput}
+        setTabletopNamesInput={setTabletopNamesInput}
         initiative={initiative}
         onToggleEnabled={toggleInitiativeEnabled}
         onUpdateConfig={updateInitiativeConfig}

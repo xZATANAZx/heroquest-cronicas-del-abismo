@@ -498,6 +498,25 @@ export const MONSTERS = [
 // Los héroes HQ-D20 tienen más poderes y equipo: los monstruos escalan de verdad
 // para mantener tensión táctica en Misiones Oficiales (y aún más en Supervivencia).
 // ============================================================================
+// Perfiles exactos D&D 5e adaptados a HeroQuest para los monstruos clásicos y jefes
+const DND_MONSTER_PROFILES = {
+  goblin: { hp: 8, ac: 13, atk: 4, dmg: '1D6+1', xp: 50 },
+  esqueleto: { hp: 12, ac: 13, atk: 4, dmg: '1D6+2', xp: 60 },
+  zombi: { hp: 18, ac: 9, atk: 3, dmg: '1D6+2', xp: 75 },
+  orco: { hp: 16, ac: 13, atk: 5, dmg: '1D10+2', xp: 100 },
+  abominacion: { hp: 32, ac: 14, atk: 6, dmg: '2D6+3', xp: 300 },
+  momia: { hp: 38, ac: 12, atk: 5, dmg: '2D6+3', xp: 450 },
+  guerrero_terror: { hp: 36, ac: 17, atk: 6, dmg: '2D6+3', xp: 500 },
+  gargola: { hp: 42, ac: 15, atk: 6, dmg: '2D6+3', xp: 550 },
+  hechicero_terror: { hp: 28, ac: 13, atk: 6, dmg: '2D8+2', xp: 450 },
+  troll: { hp: 48, ac: 14, atk: 6, dmg: '2D8+3', xp: 600 },
+  minotauro: { hp: 50, ac: 14, atk: 7, dmg: '2D10+4', xp: 650 },
+  mimico: { hp: 34, ac: 13, atk: 5, dmg: '2D6+2', xp: 350 },
+  arana_gigante: { hp: 16, ac: 13, atk: 4, dmg: '1D8+1', xp: 100 },
+  bandido: { hp: 12, ac: 12, atk: 4, dmg: '1D6+1', xp: 60 },
+  cultista: { hp: 11, ac: 12, atk: 3, dmg: '1D6+1', xp: 60 },
+};
+
 export function scaleMonster(
   monster,
   partyLevel = 1,
@@ -510,24 +529,25 @@ export function scaleMonster(
   const isBossTier = monster.tier === 'Legendario' || monster.tier === 'Difícil';
   const effectiveElite = Boolean(isElite || (isSurvivalMode && isBossTier) || lvl >= 6);
 
-  // Escalado progresivo real adaptado al poder de héroes HQ-D20 v2
-  const pcBonusFromLevel =
-    Math.floor(lvl * 0.65) + (isBossTier ? Math.floor((lvl - 1) * 0.55) : 0);
-  const atBonusFromLevel = lvl >= 8 ? 2 : lvl >= 3 ? 1 : 0;
-  const defBonusFromLevel = lvl >= 8 ? 2 : lvl >= 4 ? 1 : 0;
+  // Perfil D&D 5e base (exacto para clásicos, escalado limpio para los demás)
+  const dndBase = DND_MONSTER_PROFILES[monster.id] || {
+    hp: Math.max(10, Math.round((monster.pc || 2) * 9 + (monster.tier === 'Legendario' ? 24 : monster.tier === 'Difícil' ? 12 : 4))),
+    ac: Math.min(19, Math.max(10, 10 + (monster.def || 2) + (monster.tier === 'Legendario' ? 2 : 0))),
+    atk: Math.min(9, Math.max(3, 2 + (monster.at || 2))),
+    dmg: monster.tier === 'Legendario' ? '2D10+4' : monster.tier === 'Difícil' ? '2D8+3' : monster.at >= 3 ? '1D10+2' : '1D6+2',
+    xp: monster.tier === 'Legendario' ? 750 : monster.tier === 'Difícil' ? 450 : monster.tier === 'Medio' ? 250 : 75,
+  };
 
-  // Bono de Modo Supervivencia (+1 PC a todos los monstruos, +1 CD)
-  const survivalPC = isSurvivalMode ? 1 : 0;
-  const survivalDC = isSurvivalMode ? 1 : 0;
+  // Escalado suave por Rango del grupo (1..10) + Élite + Supervivencia
+  const hpScale = 1 + (lvl - 1) * 0.12 + (effectiveElite ? 0.25 : 0) + (isSurvivalMode ? 0.15 : 0);
+  const dndHP = Math.max(6, Math.round(dndBase.hp * hpScale));
+  const dndAC = Math.min(20, dndBase.ac + (lvl >= 5 ? 1 : 0) + (effectiveElite ? 1 : 0));
+  const dndAtkBonus = dndBase.atk + (lvl >= 4 ? 1 : 0) + (lvl >= 8 ? 1 : 0) + (effectiveElite ? 1 : 0);
+  const dndDmgDice = dndBase.dmg;
 
-  // Ajuste por Élite
-  const elitePC = effectiveElite ? Math.max(1, Math.ceil(monster.pc * 0.4)) : 0;
-  const eliteAt = effectiveElite ? 1 : 0;
-  const eliteDef = effectiveElite ? 1 : 0;
-
-  const scaledPC = Math.max(1, monster.pc + pcBonusFromLevel + survivalPC + elitePC);
-  const scaledAt = Math.min(9, monster.at + atBonusFromLevel + eliteAt);
-  const scaledDef = Math.min(8, monster.def + defBonusFromLevel + eliteDef);
+  const scaledPC = dndHP;
+  const scaledAt = Math.min(9, monster.at + (lvl >= 4 ? 1 : 0) + (effectiveElite ? 1 : 0));
+  const scaledDef = Math.min(8, monster.def + (lvl >= 5 ? 1 : 0) + (effectiveElite ? 1 : 0));
 
   // Resistencia a hechizos (clara y directa con dados rojos d6 por PM)
   const isMindImmune = (monster.pm || 0) <= 0;
@@ -555,12 +575,10 @@ export function scaleMonster(
     ? 'No Muerto (0 PM): Inmune a hechizos mentales, sueño y miedo.'
     : `Resistencia a hechizos: tira ${monster.pm} dado(s) rojo(s) (1 por PM). Si sale al menos un 6, resiste el hechizo.`;
 
-  // XP balanceada al ritmo de Retos de FetenQuest (aprox. 550-750 XP por misión completa de 14-18 monstruos)
+  // XP D&D balanceada (referencia para campaña / hitos)
   const scaledXP = Math.max(
-    10,
-    Math.round(
-      monster.xp * 0.36 * (1 + (lvl - 1) * 0.1) * (effectiveElite ? 1.25 : 1) * (isSurvivalMode ? 1.2 : 1)
-    )
+    25,
+    Math.round(dndBase.xp * (effectiveElite ? 1.25 : 1) * (isSurvivalMode ? 1.2 : 1))
   );
 
   const activeAbilities = [...monster.abilities];
@@ -568,10 +586,10 @@ export function scaleMonster(
     activeAbilities.push(`⭐ ${monster.eliteAbility}`);
   }
   if (isSurvivalMode) {
-    activeAbilities.push('💀 MODO SUPERVIVENCIA: +1 PC adicional.');
+    activeAbilities.push('💀 MODO SUPERVIVENCIA: +15% HP adicional.');
   }
   if (isSpiritMode && monster.id !== 'espiritu_guerrero') {
-    activeAbilities.unshift('👻 MODO ESPÍRITU (Reina de los Espíritus): Sus ataques dañan Puntos de Mente (PM) en lugar de PC.');
+    activeAbilities.unshift('👻 MODO ESPÍRITU (Reina de los Espíritus): Sus ataques dañan Puntos de Mente (PM) en lugar de HP.');
   }
 
   return {
@@ -579,6 +597,10 @@ export function scaleMonster(
     scaledPC,
     scaledAt,
     scaledDef,
+    dndHP,
+    dndAC,
+    dndAtkBonus,
+    dndDmgDice,
     mindResistLabel,
     physResistLabel,
     resistGuide,

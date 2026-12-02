@@ -5,6 +5,8 @@ export default function InitiativeModal({
   open,
   onClose,
   heroes = [],
+  tabletopNamesInput = '',
+  setTabletopNamesInput = null,
   initiative,
   onToggleEnabled,
   onUpdateConfig,
@@ -58,6 +60,22 @@ export default function InitiativeModal({
 
         {/* Cuerpo */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* Jugadores en Mesa Física (separados por coma) */}
+          {setTabletopNamesInput && (
+            <div className="p-3 rounded-xl bg-stone-900/90 border border-stone-800 space-y-1.5">
+              <label className="text-[11px] font-bold text-amber-300 block">
+                🎭 Jugadores en la Mesa (separados por coma · 0 celulares necesarios):
+              </label>
+              <input
+                type="text"
+                value={tabletopNamesInput}
+                onChange={(e) => setTabletopNamesInput(e.target.value)}
+                placeholder="Ej. Bárbaro, Enano, Mago, Vampiro"
+                className="w-full px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-700 text-xs text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          )}
+
           {/* Control rápido */}
           <div className="p-3.5 rounded-xl bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">

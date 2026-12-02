@@ -485,7 +485,7 @@ export const TRAVEL_ENCOUNTERS = [
         id: 'donate_shrine',
         label: '🪙 Dejar 15 MO por héroe en el cuenco de ofrendas',
         skillCheck: null,
-        effectTag: '−15 MO/héroe · +2 PC, +2 PM y +1 Fama',
+        effectTag: '−15 MO/héroe · +2 PC, +2 PM',
         success: {
           text: 'Una luz tibia baña al grupo entero, cerrando cicatrices y llenando vuestros corazones de determinación.',
           goldPerHero: -15,
