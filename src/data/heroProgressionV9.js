@@ -1131,50 +1131,16 @@ export function getHeroProgressionAbilities(hero) {
   const list = HERO_PROGRESSION_V9[key] || HERO_PROGRESSION_V9.fq_barbaro;
   return list.map((ab) => ({
     ...ab,
-    unlocked: heroLevel >= ab.minLevel,
+    unlocked: true,
     heroLevel,
   }));
 }
 
 /**
- * Calcula el nivel requerido para lanzar un hechizo de escuela o del Caos.
+ * Sin candados de nivel en hechizos (v11.0 Mesa Física FetenQuest)
  */
-export function getSpellRequiredLevel(spell, idxInSchool = 0, school = null) {
-  if (spell && typeof spell.minLevel === 'number' && spell.minLevel >= 1) {
-    return spell.minLevel;
-  }
-  // Hechizos del Caos (D20)
-  if (spell && typeof spell.roll === 'number') {
-    if (spell.roll <= 4) return 1;
-    if (spell.roll <= 8) return 2;
-    if (spell.roll <= 11) return 4;
-    return 5;
-  }
-  const schoolId = (school?.id || '').toLowerCase();
-  const schoolName = (school?.name || '').toLowerCase();
-  // Escuelas de Nivel 2 (Nigromancia 2, Plegarias 2)
-  if (schoolId.includes('2') || schoolName.includes('nivel 2')) {
-    if (idxInSchool === 0) return 4;
-    if (idxInSchool === 1) return 5;
-    return 6;
-  }
-  // Escuelas largas (Élficos 7, Runas 9)
-  const totalInSchool = school?.spells?.length || 3;
-  if (totalInSchool >= 6) {
-    if (idxInSchool <= 1) return 1;
-    if (idxInSchool <= 3) return 2;
-    if (idxInSchool <= 5) return 4;
-    return 5;
-  }
-  if (totalInSchool === 4) {
-    if (idxInSchool <= 1) return 1;
-    if (idxInSchool === 2) return 2;
-    return 3;
-  }
-  // Escuelas clásicas de 3 hechizos
-  if (idxInSchool === 0) return 1;
-  if (idxInSchool === 1) return 2;
-  return 4;
+export function getSpellRequiredLevel() {
+  return 1;
 }
 
 /**

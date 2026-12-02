@@ -2658,56 +2658,31 @@ export default function PlayerMobileView({ initialPlayerParam }) {
                 )}
               </div>
             ) : (
-              /* 🏕️ Acciones Tácticas Rápidas (Descanso Corto + Ayudar Aliado) */
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const curPM = hero.currentPM ?? hero.maxPM;
-                    const curPC = hero.currentPC ?? hero.maxPC;
-                    if (curPM < hero.maxPM) {
-                      const nextPM = Math.min(hero.maxPM, curPM + 1);
-                      await pushHeroUpdate({ ...hero, currentPM: nextPM });
-                      showToast(`🏕️ Descanso Corto: recuperaste +1 PM (${nextPM}/${hero.maxPM}).`);
-                    } else if (curPC < hero.maxPC) {
-                      const nextPC = Math.min(hero.maxPC, curPC + 1);
-                      await pushHeroUpdate({ ...hero, currentPC: nextPC });
-                      showToast(`🏕️ Segundo Aliento (Descanso Corto): recuperaste +1 PC (${nextPC}/${hero.maxPC}).`);
-                    } else {
-                      showToast('✨ Ya tienes tus PC y PM al máximo.');
-                    }
-                  }}
-                  className="py-2 px-3 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-700/60 text-indigo-100 text-[11px] font-bold cursor-pointer text-left"
-                  title="Fuera de combate: gasta tu turno para recuperar +1 PM (o +1 PC si PM están llenos)"
-                >
-                  <div>🏕️ Descanso Corto</div>
-                  <div className="text-[10px] text-indigo-300/80 font-normal">Fuera de combate: +1 PM / +1 PC</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    showToast('🤝 Acción Ayudar: das +2 a la tirada D20 o +1 DC a un aliado adyacente.');
-                    try {
-                      await fetch('/api/actions', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          heroId: hero.id,
-                          heroName: hero.name,
-                          action: '🤝 Acción Ayudar (+2 D20 o +1 DC a un aliado adyacente)',
-                        }),
-                      });
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  className="py-2 px-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-100 text-[11px] font-bold cursor-pointer text-left"
-                  title="Gasta tu acción para potenciar a un compañero adyacente"
-                >
-                  <div>🤝 Ayudar Aliado</div>
-                  <div className="text-[10px] text-emerald-300/80 font-normal">+2 D20 o +1 DC a un compañero</div>
-                </button>
-              </div>
+              /* 🤝 Acción Táctica Rápida: Ayudar Aliado */
+              <button
+                type="button"
+                onClick={async () => {
+                  showToast('🤝 Acción Ayudar: das +2 a la tirada D20 o +1 DC a un aliado adyacente.');
+                  try {
+                    await fetch('/api/actions', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        heroId: hero.id,
+                        heroName: hero.name,
+                        action: '🤝 Acción Ayudar (+2 D20 o +1 DC a un aliado adyacente)',
+                      }),
+                    });
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-100 text-[11px] font-bold cursor-pointer flex items-center justify-between gap-2"
+                title="Gasta tu acción para potenciar a un compañero adyacente"
+              >
+                <span>🤝 Ayudar Aliado</span>
+                <span className="text-[10px] text-emerald-300/80 font-normal">+2 D20 o +1 DC a un compañero</span>
+              </button>
             )}
 
             {/* Stats de Combate HQ (actualizados en vivo con Equipo, Pasivas y Buffs/Debuffs) */}

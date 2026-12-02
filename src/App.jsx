@@ -33,6 +33,7 @@ import TacticalBoard from './components/TacticalBoard';
 import ClassicOfficialBoard from './components/ClassicOfficialBoard';
 import FetenQuestHub from './components/FetenQuestHub';
 import CityHubPanel from './components/CityHubPanel';
+import TabletopPrintStudio from './components/TabletopPrintStudio';
 import PlayerMobileView from './components/PlayerMobileView';
 import ActionResolverBanner from './components/ActionResolverBanner';
 import TravelModal from './components/TravelModal';
@@ -93,9 +94,10 @@ const loadState = () => {
 
 const NAV_GROUPS = [
   {
-    group: 'En Partida (HQ-D20 v6)',
+    group: 'En Partida (Mesa Física + D20)',
     items: [
       { id: 'board', label: 'Tablero 2D', subtitle: 'Plano táctico, salas y contadores', icon: Compass },
+      { id: 'tabletop', label: 'Héroes y Hojas (Papel)', subtitle: 'Presentar 25 Héroes FetenQuest + D20, Hojas 2 Págs. y Crafteo', icon: Users },
       { id: 'decks', label: 'Mazos DM', subtitle: 'Zargon, eventos, muebles y pistas', icon: Layers },
       { id: 'bestiary', label: 'Bestiario', subtitle: 'Escalado, plantillas y amenaza', icon: Skull },
     ],
@@ -1153,6 +1155,7 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'tabletop' && <TabletopPrintStudio />}
             {activeTab === 'classic_board' && (
               <ClassicOfficialBoard showToast={showToast} />
             )}

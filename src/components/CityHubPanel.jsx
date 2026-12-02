@@ -946,96 +946,137 @@ export default function CityHubPanel({
       {/* DISTRITO 2 (HERRERÍA: Forja, Equipo, Armería, Artefactos, Reciclaje) */}
       {/* Y DISTRITO 3 (TORRE ALQUIMISTA: Pociones, Venenos, Runas, Experimentos) */}
       {/* ==================================================================== */}
-      {activeDistrict === 'herreria' && activeHero && (
-        <div className="grimoire-panel rounded-2xl p-5 space-y-3">
-          <h3 className="font-display text-lg font-bold text-amber-300">
-            ⚔️ Armería del Bastión (Armas, Armaduras y Accesorios por Nivel)
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[520px] overflow-y-auto pr-1">
-            {EQUIPMENT_CATALOG.filter((e) => e.price > 0).map((e) => {
-              const price = calcPrice(e.price, 'herreria');
-              const lvlReq = checkItemLevelRequirement(e, activeHero);
-              return (
-                <div
-                  key={e.id}
-                  className={`p-2.5 rounded-xl bg-stone-900/80 border flex items-center justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
-                >
-                  <div>
-                    <strong className="text-stone-100">{e.name}</strong>{' '}
-                    <span className="text-emerald-300">({e.dice})</span>{' '}
-                    <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
-                      {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
-                    </span>
-                    <div className="text-[11px] text-stone-400">{e.traits}</div>
+      {activeDistrict === 'herreria' && (
+        <div className="space-y-5">
+          {/* Crafteo de Armas, Armaduras y Accesorios (D20 + FUE / MEN) */}
+          <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-amber-700/50">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
+              <div>
+                <h3 className="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
+                  <Hammer className="w-5 h-5" /> Forja y Crafteo (Armas, Armaduras y Accesorios)
+                </h3>
+                <p className="text-xs text-stone-400">
+                  Tirada física en mesa: <strong>1D20 + FUE</strong> (Armas/Armaduras) o <strong>1D20 + MEN</strong> (Accesorios Rúnicos) · CD 12 Común · CD 14 Raro · CD 16 Épico (20 = Obra Maestra).
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+              {CRAFTING_RECIPES.filter((r) => r.branch === 'forja' || r.branch === 'equipo' || r.onlyInCity).map((r) => {
+                const price = calcPrice(r.costGold || 0, 'herreria');
+                return (
+                  <div key={r.id} className="p-3 rounded-xl bg-stone-950/85 border border-stone-800 space-y-1.5 text-xs flex flex-col justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-amber-200">{r.name}</strong>
+                        <span className="text-[10px] font-bold text-emerald-300 shrink-0">{r.dice}</span>
+                      </div>
+                      <p className="text-[11px] text-stone-300 leading-snug">{r.effect}</p>
+                      <div className="text-[10px] text-stone-400">
+                        <strong>Materiales:</strong>{' '}
+                        {Object.entries(r.ingredients || {})
+                          .map(([mId, q]) => `${getMaterialById(mId).name} ×${q}`)
+                          .join(' · ')}{' '}
+                        · <strong className="text-amber-300">{price} MO</strong>
+                      </div>
+                    </div>
                   </div>
-                  <button
-                    disabled={!lvlReq.ok}
-                    onClick={() => handleBuyGear({ ...e, minLevel: lvlReq.minLevel })}
-                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-black font-bold whitespace-nowrap cursor-pointer"
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grimoire-panel rounded-2xl p-5 space-y-3">
+            <h3 className="font-display text-lg font-bold text-amber-300">
+              ⚔️ Armería del Bastión (Sin candados de nivel)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[460px] overflow-y-auto pr-1">
+              {EQUIPMENT_CATALOG.filter((e) => e.price > 0).map((e) => {
+                const price = calcPrice(e.price, 'herreria');
+                return (
+                  <div
+                    key={e.id}
+                    className="p-2.5 rounded-xl bg-stone-900/80 border border-stone-800 flex items-center justify-between gap-2 text-xs"
                   >
-                    {lvlReq.ok ? `${price} MO` : `🔒 Nv.${lvlReq.minLevel}`}
-                  </button>
-                </div>
-              );
-            })}
+                    <div>
+                      <strong className="text-stone-100">{e.name}</strong>{' '}
+                      <span className="text-emerald-300">({e.dice})</span>
+                      <div className="text-[11px] text-stone-400">{e.traits}</div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-lg bg-amber-600/20 border border-amber-500/60 text-amber-200 font-bold whitespace-nowrap">
+                      {price} MO
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
 
-      {activeDistrict === 'alquimista' && activeHero && (
-        <div className="grimoire-panel rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
-            <div>
+      {activeDistrict === 'alquimista' && (
+        <div className="space-y-5">
+          {/* Crafteo de Pociones (D20 + MEN) */}
+          <div className="grimoire-panel rounded-2xl p-5 space-y-3 border-emerald-700/50">
+            <div className="border-b border-stone-800 pb-2">
               <h3 className="font-display text-lg font-bold text-emerald-300 flex items-center gap-2">
-                <FlaskConical className="w-5 h-5" /> Botica Oficial de Alquimia ({OFFICIAL_ALCHEMY_DECK.length} Pociones por Nivel)
+                <FlaskConical className="w-5 h-5" /> Alambique · Creación de Pociones y Tónicos (D20 + MEN)
               </h3>
               <p className="text-xs text-stone-400">
-                Compra pociones acordes al nivel de {activeHero.name}. Se añaden directo a su mochila.
+                Tirada física en mesa: <strong>1D20 + MEN</strong> (Mago, Brujo y Druida tiran con Ventaja · CD 12 Común · CD 14 Raro · 20 = Destilas 2 frascos).
               </p>
             </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[520px] overflow-y-auto pr-1">
-            {OFFICIAL_ALCHEMY_DECK.map((pot) => {
-              const price = calcPrice(pot.price || 150, 'alquimista');
-              const lvlReq = checkItemLevelRequirement(pot, activeHero);
-              return (
-                <div
-                  key={pot.id}
-                  className={`p-3 rounded-xl bg-stone-950/80 border flex flex-col justify-between gap-2 text-xs ${lvlReq.ok ? 'border-stone-800' : 'border-red-900/60 opacity-75'}`}
-                >
-                  <div className="space-y-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+              {CRAFTING_RECIPES.filter((r) => r.branch === 'alquimia' || r.branch === 'arcano').map((r) => {
+                const price = calcPrice(r.costGold || 0, 'alquimista');
+                return (
+                  <div key={r.id} className="p-3 rounded-xl bg-stone-950/85 border border-emerald-900/50 space-y-1 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-emerald-200">{pot.name}</span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${lvlReq.ok ? 'bg-stone-800 text-stone-300' : 'bg-red-950 text-red-300 border border-red-700/60'}`}>
-                          {lvlReq.ok ? `Nv.${lvlReq.minLevel}` : `🔒 Nv.${lvlReq.minLevel}`}
-                        </span>
+                      <strong className="text-emerald-200">{r.name}</strong>
+                      <span className="text-[10px] font-bold text-amber-300">{price} MO</span>
+                    </div>
+                    <p className="text-[11px] text-stone-300 leading-snug">{r.effect}</p>
+                    <div className="text-[10px] text-stone-400">
+                      <strong>Materiales:</strong>{' '}
+                      {Object.entries(r.ingredients || {})
+                        .map(([mId, q]) => `${getMaterialById(mId).name} ×${q}`)
+                        .join(' · ')}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grimoire-panel rounded-2xl p-5 space-y-4">
+            <div className="border-b border-stone-800 pb-2">
+              <h3 className="font-display text-lg font-bold text-emerald-300 flex items-center gap-2">
+                <FlaskConical className="w-5 h-5" /> Botica Oficial de Alquimia ({OFFICIAL_ALCHEMY_DECK.length} Pociones)
+              </h3>
+              <p className="text-xs text-stone-400">
+                Sin candados de nivel: los jugadores anotan la poción en su hoja y tachan el oro.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
+              {OFFICIAL_ALCHEMY_DECK.map((pot) => {
+                const price = calcPrice(pot.price || 150, 'alquimista');
+                return (
+                  <div
+                    key={pot.id}
+                    className="p-3 rounded-xl bg-stone-950/80 border border-stone-800 flex flex-col justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-emerald-200">{pot.name}</span>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-bold whitespace-nowrap">
-                          {pot.dice || '1 uso'}
+                          {price} MO
                         </span>
                       </div>
+                      <p className="text-[11px] text-stone-300 leading-snug">{pot.text}</p>
                     </div>
-                    <p className="text-[11px] text-stone-300 leading-snug">{pot.text}</p>
                   </div>
-                  <button
-                    disabled={!lvlReq.ok}
-                    onClick={() =>
-                      handleBuyGear({
-                        name: pot.name,
-                        type: 'Poción',
-                        dice: pot.dice || '1 uso',
-                        traits: pot.text,
-                        price: pot.price || 150,
-                        minLevel: lvlReq.minLevel,
-                      })
-                    }
-                    className="w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white font-bold text-[11px] cursor-pointer"
-                  >
-                    {lvlReq.ok ? `Comprar (${price} MO)` : `🔒 Requiere Nivel ${lvlReq.minLevel}`}
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
